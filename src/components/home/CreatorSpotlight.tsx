@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useAllCourses } from "@/data/platform";
 import { coursePattern, isStudentCourse } from "./course-art";
+import { useAutoplay, useInView, useMotion } from "./motion-hooks";
 
 type Mark = "done" | "wait" | "todo";
 const MARK: Record<Mark, { sym: string; cls: string; label: string }> = {
@@ -55,6 +56,14 @@ const btn =
 export function CreatorSpotlight() {
   const creators = useAllCourses().filter(isStudentCourse);
   const [stage, setStage] = useState(1);
+  // the mock card walks through the stages on its own until the visitor picks one
+  const { still } = useMotion();
+  const [playing, setPlaying] = useState(true);
+  const [held, setHeld] = useState(false);
+  const demo = useRef<HTMLDivElement>(null);
+  const visible = useInView(demo, { once: false, threshold: 0.5 });
+  const auto = playing && !held && visible && !still;
+  useAutoplay(auto, 3200, () => setStage((s) => (s + 1) % STAGES.length));
   const s = STAGES[stage]!;
 
   return (
@@ -109,7 +118,14 @@ export function CreatorSpotlight() {
           )}
         </div>
 
-        <div className="relative flex flex-col items-center gap-6 pt-2.5">
+        <div
+          ref={demo}
+          onPointerEnter={() => setHeld(true)}
+          onPointerLeave={() => setHeld(false)}
+          onFocus={() => setHeld(true)}
+          onBlur={() => setHeld(false)}
+          className="relative flex flex-col items-center gap-6 pt-2.5"
+        >
           <div
             aria-hidden
             className="absolute left-1/2 top-2.5 h-[390px] w-[min(380px,90%)] -translate-x-1/2"
@@ -119,7 +135,7 @@ export function CreatorSpotlight() {
           </div>
           <article
             aria-label={`Example course at the “${s.label}” stage`}
-            aria-live="polite"
+            aria-live={auto ? "off" : "polite"}
             className="relative w-[min(380px,90%)] rounded-[24px] border border-border bg-card p-3.5 pb-[22px] shadow-[0_30px_70px_oklch(0.3_0.08_258/0.18)]"
           >
             <div aria-hidden className={`relative h-[130px] rounded-[14px] ${s.cover}`}>
@@ -165,7 +181,10 @@ export function CreatorSpotlight() {
                 key={st.label}
                 type="button"
                 aria-pressed={i === stage}
-                onClick={() => setStage(i)}
+                onClick={() => {
+                  setPlaying(false);
+                  setStage(i);
+                }}
                 className={`h-[38px] rounded-full px-4 text-sm font-medium transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary ${i === stage ? "bg-primary text-primary-foreground" : "hover:bg-(--h-blue-xl)"}`}
               >
                 <span className="font-normal tabular-nums">{i + 1}</span> {st.label}

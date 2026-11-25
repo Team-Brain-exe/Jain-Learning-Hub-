@@ -1,5 +1,6 @@
 import { useAllCourses } from "@/data/platform";
 import { coursePattern, departmentOf } from "./course-art";
+import { Reveal } from "./motion";
 
 /** The departments faculty courses come from, derived from instructor roles (no invented logos). */
 export function DepartmentStrip() {
@@ -21,8 +22,10 @@ export function DepartmentStrip() {
         {depts.size === 1 ? "one department" : `${depts.size} departments`}
       </h2>
       <ul className="mt-6 grid gap-4 text-left md:grid-cols-3">
-        {[...depts].map(([name, { titles, slug }]) => (
-          <li
+        {[...depts].map(([name, { titles, slug }], i) => (
+          <Reveal
+            as="li"
+            delay={i * 90}
             key={name}
             className="flex items-center gap-4 rounded-[20px] border border-border bg-card px-5 py-4 shadow-[0_2px_10px_oklch(0.3_0.05_258/0.05)]"
           >
@@ -36,7 +39,7 @@ export function DepartmentStrip() {
                 {titles.join(" · ")}
               </span>
             </span>
-          </li>
+          </Reveal>
         ))}
       </ul>
     </section>

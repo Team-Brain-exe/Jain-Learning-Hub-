@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { categories } from "@/data/courses";
 import { useAllCourses } from "@/data/platform";
+import { CountUp } from "./motion";
 
 type Tone = "blue" | "yel" | "grn" | "out";
 const TONE: Record<Tone, string> = {
@@ -148,9 +149,10 @@ export function CategoryShowcase() {
             >
               {c.count ? (
                 <Link to="/courses" search={{ category: c.name }} className={tallyCell}>
-                  <span className="font-display text-[40px] font-bold leading-none tabular-nums text-primary">
-                    {c.count}
-                  </span>
+                  <CountUp
+                    value={c.count}
+                    className="font-display text-[40px] font-bold leading-none tabular-nums text-primary"
+                  />
                   <span className="text-sm font-semibold text-foreground">{c.name}</span>
                   <span className="text-[13px] text-muted-foreground">{c.titles.join(" · ")}</span>
                 </Link>

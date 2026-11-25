@@ -191,7 +191,14 @@ export function FeaturedLearningPaths() {
           <div className="home-cal min-h-[300px]" style={colourVars}>
             {plan && today ? (
               <Suspense fallback={<CalendarSkeleton />}>
-                <TermCalendar ref={calRef} ranges={plan} startIso={start!} todayIso={today} />
+                {/* re-mounting on change replays the tile pop-in */}
+                <TermCalendar
+                  key={`${path.id}-${start}`}
+                  ref={calRef}
+                  ranges={plan}
+                  startIso={start!}
+                  todayIso={today}
+                />
               </Suspense>
             ) : (
               <CalendarSkeleton />

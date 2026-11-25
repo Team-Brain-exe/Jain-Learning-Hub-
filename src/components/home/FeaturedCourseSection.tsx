@@ -1,8 +1,9 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useAllCourses } from "@/data/platform";
 import { capitalise, countWord, coursePattern, isStudentCourse } from "./course-art";
+import { useAutoplay, useInView, useMotion } from "./motion-hooks";
 
 const arrowBtn =
   "grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-foreground transition hover:bg-(--h-blue-xl) focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary";
@@ -11,17 +12,35 @@ const arrowBtn =
  * A fanned stack of every course. One card is in front; arrows, subject pills, ←/→ keys
  * and a horizontal swipe change it; clicking a card behind brings it forward. Only the
  * front card renders a link, so keyboard focus never lands on a hidden card.
+ * It auto-advances while visible and untouched; hover, focus, any interaction or the
+ * pause button stops it.
  */
 export function FeaturedCourseSection() {
   const all = useAllCourses();
   const [front, setFront] = useState(0);
   const swipeX = useRef<number | null>(null);
   const n = all.length;
+  // relative moves read the latest index, so quick repeated presses each count
+  const step = (delta: number) =>
+    setFront((f) => (((Math.min(f, Math.max(n - 1, 0)) + delta) % n) + n) % n);
+
+  // autoplay: runs only while on screen, not hovered/focused, motion allowed, and untouched
+  const { still } = useMotion();
+  const [playing, setPlaying] = useState(true);
+  const [held, setHeld] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const visible = useInView(stage, { once: false, threshold: 0.4 });
+  const auto = playing && !held && visible && !still && n > 1;
+  useAutoplay(auto, 4500, () => step(1));
+
   if (n === 0) return null;
   const current = Math.min(front, n - 1);
   const go = (i: number) => setFront(((i % n) + n) % n);
-  // relative moves read the latest index, so quick repeated presses each count
-  const step = (delta: number) => setFront((f) => (((Math.min(f, n - 1) + delta) % n) + n) % n);
+  // any deliberate interaction hands control to the visitor
+  const user = (fn: () => void) => () => {
+    setPlaying(false);
+    fn();
+  };
 
   const faculty = all.filter((c) => !isStudentCourse(c)).length;
   const students = n - faculty;
@@ -32,15 +51,15 @@ export function FeaturedCourseSection() {
   ];
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "ArrowLeft") step(-1);
-    if (e.key === "ArrowRight") step(1);
+    if (e.key === "ArrowLeft") user(() => step(-1))();
+    if (e.key === "ArrowRight") user(() => step(1))();
   };
   const onPointerDown = (e: PointerEvent) => (swipeX.current = e.clientX);
   const onPointerUp = (e: PointerEvent) => {
     if (swipeX.current === null) return;
     const dx = e.clientX - swipeX.current;
     swipeX.current = null;
-    if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 40) user(() => step(dx < 0 ? 1 : -1))();
   };
 
   return (
@@ -63,6 +82,11 @@ export function FeaturedCourseSection() {
       </div>
 
       <div
+        ref={stage}
+        onPointerEnter={() => setHeld(true)}
+        onPointerLeave={() => setHeld(false)}
+        onFocus={() => setHeld(true)}
+        onBlur={() => setHeld(false)}
         role="region"
         aria-roledescription="carousel"
         aria-label="Courses"
@@ -84,7 +108,7 @@ export function FeaturedCourseSection() {
               aria-hidden={!isFront}
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${n}: ${c.title}`}
-              onClick={isFront ? undefined : () => go(i)}
+              onClick={isFront ? undefined : user(() => go(i))}
               className={`absolute left-1/2 top-[30px] w-[280px] rounded-[18px] border border-border bg-card p-2 shadow-[0_2px_6px_oklch(0.3_0.05_258/0.06),0_24px_60px_oklch(0.3_0.05_258/0.1)] transition-[transform,opacity,filter] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] sm:w-[340px] ${isFront ? "" : "cursor-pointer"}`}
               style={{
                 transform: `translateX(calc(-50% + ${d * 300}px)) translateY(${isFront ? -10 : 40 + ad * 10}px) rotate(${isFront ? -3 : d * 1.5}deg) scale(${isFront ? 1.04 : 0.94})`,
@@ -135,7 +159,7 @@ export function FeaturedCourseSection() {
         <button
           type="button"
           aria-label="Previous course"
-          onClick={() => step(-1)}
+          onClick={user(() => step(-1))}
           className={arrowBtn}
         >
           <ChevronLeft className="h-[18px] w-[18px]" />
@@ -153,7 +177,7 @@ export function FeaturedCourseSection() {
                 key={p.label}
                 type="button"
                 aria-pressed={on}
-                onClick={() => go(p.index)}
+                onClick={user(() => go(p.index))}
                 className={`h-[38px] rounded-full px-4 text-sm font-medium transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary ${on ? "bg-primary text-primary-foreground" : "hover:bg-(--h-blue-xl)"}`}
               >
                 {p.label}
@@ -161,11 +185,27 @@ export function FeaturedCourseSection() {
             );
           })}
         </div>
-        <button type="button" aria-label="Next course" onClick={() => step(1)} className={arrowBtn}>
+        <button
+          type="button"
+          aria-label="Next course"
+          onClick={user(() => step(1))}
+          className={arrowBtn}
+        >
           <ChevronRight className="h-[18px] w-[18px]" />
         </button>
+        {!still && (
+          <button
+            type="button"
+            aria-label={playing ? "Pause automatic rotation" : "Start automatic rotation"}
+            onClick={() => setPlaying((p) => !p)}
+            className={arrowBtn}
+          >
+            {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          </button>
+        )}
       </div>
-      <p className="sr-only" aria-live="polite">
+      {/* announce changes the visitor makes, not every automatic step */}
+      <p className="sr-only" aria-live={auto ? "off" : "polite"}>
         Showing {all[current]!.title}
       </p>
       <div className="mt-6 flex justify-center">

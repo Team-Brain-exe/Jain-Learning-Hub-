@@ -1,7 +1,11 @@
+import { useRef, type PointerEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAllCourses } from "@/data/platform";
 import { SearchBox } from "@/components/layout/SiteHeader";
 import { capitalise, countWord, coursePattern, isStudentCourse } from "./course-art";
+import { useMotion } from "./motion-hooks";
+
+const HEADLINE = "Learn from the people who teach you.".split(" ");
 
 /* Pattern tiles down both edges of the panel; a few cells stay empty for rhythm. */
 const TILE_PATTERNS = ["pat-python", "pat-dsa", "pat-mern", "pat-git", "pat-dbms", "pat-ml"];
@@ -29,20 +33,49 @@ export function HomeHero() {
   const faculty = people.filter((c) => !isStudentCourse(c)).length;
   const seniors = people.length - faculty;
 
+  // Pointer parallax: write --px/--py on the section (no re-render); layers move by their own --depth.
+  const { still } = useMotion();
+  const ref = useRef<HTMLElement>(null);
+  const frame = useRef(0);
+  const onMove = (e: PointerEvent) => {
+    if (still || e.pointerType !== "mouse" || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    const y = ((e.clientY - r.top) / r.height) * 2 - 1;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      ref.current?.style.setProperty("--px", x.toFixed(3));
+      ref.current?.style.setProperty("--py", y.toFixed(3));
+    });
+  };
+  const onLeave = () => {
+    ref.current?.style.setProperty("--px", "0");
+    ref.current?.style.setProperty("--py", "0");
+  };
+
   return (
     <section
+      ref={ref}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
       aria-labelledby="home-hero-title"
       className="relative isolate mx-2 min-h-[640px] overflow-hidden rounded-b-[22px] bg-primary text-primary-foreground sm:mx-4 sm:min-h-[720px] sm:rounded-b-[28px]"
     >
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 grid grid-cols-8 grid-rows-5 gap-2.5 p-2.5 opacity-25 lg:opacity-100"
+        className="home-parallax absolute -inset-4 -z-10 grid grid-cols-8 grid-rows-5 gap-2.5 p-6 opacity-25 lg:opacity-100"
+        style={{ ["--depth" as string]: "-14px" }}
       >
         {TILES.map((t, i) => (
           <span
             key={`${t.col}-${t.row}`}
-            className={`home-tile-in rounded-[20px] ${TILE_PATTERNS[(i * 5 + t.col) % TILE_PATTERNS.length]}`}
-            style={{ gridColumn: t.col, gridRow: t.row, animationDelay: `${i * 40}ms` }}
+            className={`home-breathe rounded-[20px] ${TILE_PATTERNS[(i * 5 + t.col) % TILE_PATTERNS.length]}`}
+            style={{
+              gridColumn: t.col,
+              gridRow: t.row,
+              // tiles arrive in sequence, then breathe out of step with each other
+              animationDelay: `${i * 40}ms, ${800 + ((i * 7) % 11) * 380}ms`,
+            }}
           />
         ))}
       </div>
@@ -72,7 +105,13 @@ export function HomeHero() {
           id="home-hero-title"
           className="font-display mx-auto mt-4 max-w-[14ch] text-[clamp(44px,7vw,92px)] font-bold leading-[0.98] [text-shadow:0_2px_30px_oklch(0.3_0.11_258/0.25)]"
         >
-          Learn from the people who teach you.
+          {HEADLINE.map((w, i) => (
+            <span key={i}>
+              <span className="home-word" style={{ animationDelay: `${120 + i * 70}ms` }}>
+                {w}
+              </span>{" "}
+            </span>
+          ))}
         </h1>
         <p className="mx-auto mt-6 max-w-[520px] text-lg leading-relaxed opacity-95">
           {capitalise(countWord(people.length))} people teach on the hub right now.{" "}
@@ -101,35 +140,40 @@ export function HomeHero() {
       </div>
 
       {/* after the main content in the DOM so keyboard users reach search and buttons first */}
-      {people.map((c, i) => {
-        const spot = CHIP_SPOTS[i]!;
-        return (
-          <Link
-            key={c.slug}
-            to="/courses/$slug"
-            params={{ slug: c.slug }}
-            className={`home-bob absolute z-10 hidden items-center gap-2.5 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-4 text-foreground shadow-[0_10px_30px_oklch(0.3_0.05_258/0.12)] transition-colors hover:border-primary focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-(--h-yel) min-[1181px]:inline-flex ${spot.extra}`}
-            style={{
-              left: spot.left,
-              top: spot.top,
-              rotate: `${spot.rotate}deg`,
-              animationDelay: `${-i * 0.9}s`,
-            }}
-          >
-            <span
-              aria-hidden
-              className={`h-[42px] w-[42px] shrink-0 rounded-full outline-2 outline-white ${coursePattern(c.slug)}`}
-            />
-            <span className="text-left">
-              <span className="block text-sm font-bold">{c.instructor.name}</span>
-              <span className="block text-xs text-muted-foreground">
-                {c.title}
-                {isStudentCourse(c) ? " · student" : ""}
+      <div
+        className="home-parallax pointer-events-none absolute inset-0 z-10"
+        style={{ ["--depth" as string]: "10px" }}
+      >
+        {people.map((c, i) => {
+          const spot = CHIP_SPOTS[i]!;
+          return (
+            <Link
+              key={c.slug}
+              to="/courses/$slug"
+              params={{ slug: c.slug }}
+              className={`home-bob pointer-events-auto absolute hidden items-center gap-2.5 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-4 text-foreground shadow-[0_10px_30px_oklch(0.3_0.05_258/0.12)] transition-colors hover:border-primary focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-(--h-yel) min-[1181px]:inline-flex ${spot.extra}`}
+              style={{
+                left: spot.left,
+                top: spot.top,
+                rotate: `${spot.rotate}deg`,
+                animationDelay: `${-i * 0.9}s`,
+              }}
+            >
+              <span
+                aria-hidden
+                className={`h-[42px] w-[42px] shrink-0 rounded-full outline-2 outline-white ${coursePattern(c.slug)}`}
+              />
+              <span className="text-left">
+                <span className="block text-sm font-bold">{c.instructor.name}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {c.title}
+                  {isStudentCourse(c) ? " · student" : ""}
+                </span>
               </span>
-            </span>
-          </Link>
-        );
-      })}
+            </Link>
+          );
+        })}
+      </div>
     </section>
   );
 }

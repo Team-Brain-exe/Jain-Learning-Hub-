@@ -10,6 +10,8 @@ import { FeaturedLearningPaths } from "@/components/home/FeaturedLearningPaths";
 import { FeatureBento } from "@/components/home/FeatureBento";
 import { HomeFaq } from "@/components/home/HomeFaq";
 import { CreatorSpotlight } from "@/components/home/CreatorSpotlight";
+import { MotionProvider, MotionToggle, Reveal } from "@/components/home/motion";
+import { useJsEnhanced } from "@/components/home/motion-hooks";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -41,18 +43,41 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  const js = useJsEnhanced();
   return (
-    <div className="home pb-8">
-      <AnnouncementTicker />
-      <HomeHero />
-      <DepartmentStrip />
-      <FeaturedCourseSection />
-      <CategoryShowcase />
-      <StatementArch />
-      <FeaturedLearningPaths />
-      <FeatureBento />
-      <HomeFaq />
-      <CreatorSpotlight />
-    </div>
+    <MotionProvider>
+      {(still) => (
+        <div className={`home pb-8 ${js ? "home-js" : ""}`} data-still={still || undefined}>
+          <AnnouncementTicker />
+          <HomeHero />
+          {/* everything below the fold rises in as it scrolls into view */}
+          <Reveal>
+            <DepartmentStrip />
+          </Reveal>
+          <Reveal>
+            <FeaturedCourseSection />
+          </Reveal>
+          <Reveal>
+            <CategoryShowcase />
+          </Reveal>
+          <Reveal>
+            <StatementArch />
+          </Reveal>
+          <Reveal>
+            <FeaturedLearningPaths />
+          </Reveal>
+          <Reveal>
+            <FeatureBento />
+          </Reveal>
+          <Reveal>
+            <HomeFaq />
+          </Reveal>
+          <Reveal>
+            <CreatorSpotlight />
+          </Reveal>
+          <MotionToggle />
+        </div>
+      )}
+    </MotionProvider>
   );
 }

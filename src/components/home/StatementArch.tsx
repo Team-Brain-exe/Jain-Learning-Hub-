@@ -1,10 +1,54 @@
+import { useEffect, useRef, useState } from "react";
 import { Check, Lightbulb } from "lucide-react";
+import { useMotion } from "./motion-hooks";
 
 const chip =
   "home-bob inline-flex items-center justify-center whitespace-nowrap rounded-full font-display font-medium shadow-[0_8px_22px_oklch(0.3_0.05_258/0.1)]";
 
-/** A single statement under an arch, framed by rows of floating labels (decorative). */
+const STATEMENT =
+  "From your first Python program to a full-stack capstone, learn it from people you can actually meet.".split(
+    " ",
+  );
+
+/**
+ * A single statement under an arch, framed by rows of floating labels (decorative).
+ * As the arch scrolls through the viewport the words light up one by one.
+ */
 export function StatementArch() {
+  const { still } = useMotion();
+  const ref = useRef<HTMLHeadingElement>(null);
+  // all words lit by default (server render, motion off); scroll progress takes over on the client
+  const [lit, setLit] = useState(STATEMENT.length);
+
+  useEffect(() => {
+    if (still) {
+      setLit(STATEMENT.length);
+      return;
+    }
+    let raf = 0;
+    const update = () => {
+      const el = ref.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      // 0 when the heading's top reaches 85% of the viewport, 1 when it reaches 35%
+      const p = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (vh * 0.5)));
+      setLit(Math.round(p * STATEMENT.length));
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [still]);
+
   return (
     <section className="px-2 pt-20 sm:px-4">
       <div className="home-arch relative mx-auto max-w-[1100px] overflow-hidden border border-b-0 border-border px-4 pb-24 pt-28 text-center sm:px-6 sm:pb-36 sm:pt-36">
@@ -24,9 +68,21 @@ export function StatementArch() {
             Faculty reviewed
           </span>
         </div>
-        <h2 className="font-display relative z-10 mx-auto mt-7 max-w-[15ch] text-[clamp(32px,4.6vw,60px)] font-bold leading-[1.03]">
-          From your first Python program to a full-stack capstone, learn it from people you can
-          actually meet.
+        <h2
+          ref={ref}
+          aria-label={STATEMENT.join(" ")}
+          className="font-display relative z-10 mx-auto mt-7 max-w-[15ch] text-[clamp(32px,4.6vw,60px)] font-bold leading-[1.03]"
+        >
+          {STATEMENT.map((w, i) => (
+            <span key={i} aria-hidden>
+              {/* unlit words stay at ≥3:1 for large text, so the line is readable even mid-scroll */}
+              <span
+                className={`home-lit ${i < lit ? "text-foreground" : "text-[oklch(0.62_0.03_258)]"}`}
+              >
+                {w}
+              </span>{" "}
+            </span>
+          ))}
         </h2>
         <div
           aria-hidden
