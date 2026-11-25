@@ -82,7 +82,7 @@ export function SiteHeader() {
   return (
     <header className={`sticky top-0 z-40 px-2 pt-2 transition-colors sm:px-4 sm:pt-3 ${scrolled ? "bg-linear-to-b from-background from-60% to-transparent" : ""}`}>
       <div
-        className={`mx-auto flex h-14 max-w-7xl items-center gap-1.5 rounded-full border bg-card pl-1.5 pr-1.5 transition-[box-shadow,border-color] duration-300 sm:h-16 sm:gap-3 sm:pl-2 ${
+        className={`mx-auto flex h-14 items-center gap-1.5 rounded-full border bg-card pl-1.5 pr-1.5 ${onHome ? "w-fit max-w-full" : "max-w-7xl"} transition-[box-shadow,border-color] duration-300 sm:h-16 sm:gap-3 sm:pl-2 ${
           scrolled
             ? "border-border shadow-[0_10px_30px_oklch(0.3_0.05_258/0.14)]"
             : "border-border/70 shadow-[0_2px_10px_oklch(0.3_0.05_258/0.06)]"
@@ -110,7 +110,12 @@ export function SiteHeader() {
         </DropdownMenu>
         {/* the homepage hero has its own large search, so the header skips it there */}
         {!onHome && <div className="mx-2 hidden max-w-md flex-1 lg:block"><SearchBox /></div>}
-        <div className="ml-auto flex items-center gap-1">
+        {onHome && (
+          <Link to="/" hash="paths" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
+            Paths
+          </Link>
+        )}
+        <div className={`flex items-center gap-1 ${onHome ? "" : "ml-auto"}`}>
           <Link to="/my-learning" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
           {!onHome && <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>}
           <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden sm:grid`}><CircleHelp className="h-5 w-5" /></Link>
@@ -132,6 +137,17 @@ export function SiteHeader() {
               </ul>
             </PopoverContent>
           </Popover>
+          {onHome && (
+            <>
+              <span aria-hidden className="mx-1 hidden h-6 w-px bg-border lg:block" />
+              <Link
+                to="/become-a-creator"
+                className="hidden h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:inline-flex"
+              >
+                Teach here
+              </Link>
+            </>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger aria-label="Account" className="ml-0.5 grid h-10 w-10 place-items-center rounded-full bg-navy text-navy-foreground transition hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-11 sm:w-11"><User className="h-4 w-4" /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">

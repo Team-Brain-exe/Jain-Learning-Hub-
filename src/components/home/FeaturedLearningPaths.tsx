@@ -55,8 +55,9 @@ export function FeaturedLearningPaths() {
 
   return (
     <section
+      id="paths"
       aria-labelledby="home-planner-title"
-      className="bg-linear-to-b from-background to-(--h-blue-xl) pb-28 pt-10"
+      className="scroll-mt-24 bg-linear-to-b from-background to-(--h-blue-xl) pb-28 pt-10"
     >
       <div className="mx-auto max-w-[1240px] px-6">
         <div className="flex flex-wrap items-end justify-between gap-6">
