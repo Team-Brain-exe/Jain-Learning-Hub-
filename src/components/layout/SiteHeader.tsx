@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Bell, ChevronDown, CircleHelp, Menu, Search, User } from "lucide-react";
 import { useAuth, signOut } from "@/hooks/use-auth";
 import { markAllRead, usePlatform } from "@/data/platform";
@@ -70,6 +70,7 @@ export function SiteHeader() {
   const notes = usePlatform().notifications.filter((n) => n.userId === user?.id);
   const unread = notes.filter((n) => !n.read).length;
   const extra = user ? roleLinks[user.role] : [];
+  const onHome = useLocation({ select: (l) => l.pathname }) === "/";
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -107,10 +108,11 @@ export function SiteHeader() {
             <DropdownMenuItem asChild><Link to="/courses" className="cursor-pointer font-semibold text-primary">View all courses</Link></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="mx-2 hidden max-w-md flex-1 lg:block"><SearchBox /></div>
+        {/* the homepage hero has its own large search, so the header skips it there */}
+        {!onHome && <div className="mx-2 hidden max-w-md flex-1 lg:block"><SearchBox /></div>}
         <div className="ml-auto flex items-center gap-1">
           <Link to="/my-learning" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
-          <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>
+          {!onHome && <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>}
           <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden sm:grid`}><CircleHelp className="h-5 w-5" /></Link>
           <Popover>
             <PopoverTrigger aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`${iconBtn} relative`}>
