@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Bell, ChevronDown, CircleHelp, Menu, Search, User } from "lucide-react";
 import { useAuth, signOut } from "@/hooks/use-auth";
 import { markAllRead, usePlatform } from "@/data/platform";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -10,7 +10,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { categories } from "@/data/courses";
 import { CategoryIcon } from "@/components/courses/CategoryIcon";
-import { Brand } from "./Brand";
+import { JgiLogo } from "./Brand";
 
 export function SearchBox({ size = "md", initial = "" }: { size?: "md" | "lg"; initial?: string }) {
   const [q, setQ] = useState(initial);
@@ -33,6 +33,18 @@ export function SearchBox({ size = "md", initial = "" }: { size?: "md" | "lg"; i
         <Search className={lg ? "h-5 w-5" : "h-4 w-4"} />
       </button>
     </form>
+  );
+}
+
+function HeaderBrand() {
+  return (
+    <Link to="/" aria-label="JAIN Learning Hub, home" className="flex shrink-0 items-center gap-2 rounded-full pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+      <JgiLogo className="h-8 w-8" />
+      <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+        <span className="text-[17px] font-extrabold tracking-tight text-navy">JAIN</span>
+        <span className="hidden text-[15px] font-semibold text-navy/80 sm:inline">Learning Hub</span>
+      </span>
+    </Link>
   );
 }
 
@@ -59,14 +71,27 @@ export function SiteHeader() {
   const notes = usePlatform().notifications.filter((n) => n.userId === user?.id);
   const unread = notes.filter((n) => !n.read).length;
   const extra = user ? roleLinks[user.role] : [];
-  const iconBtn = "grid h-10 w-10 place-items-center rounded-full text-foreground/80 transition hover:bg-accent hover:text-primary";
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const iconBtn = "grid h-10 w-10 place-items-center rounded-full text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+    <header className={`sticky top-0 z-40 px-2 pt-2 transition-colors sm:px-4 sm:pt-3 ${scrolled ? "bg-linear-to-b from-background from-60% to-transparent" : ""}`}>
+      <div
+        className={`mx-auto flex h-14 max-w-7xl items-center gap-1.5 rounded-full border bg-card pl-1.5 pr-1.5 transition-[box-shadow,border-color] duration-300 sm:h-16 sm:gap-3 sm:pl-2 ${
+          scrolled
+            ? "border-border shadow-[0_10px_30px_oklch(0.3_0.05_258/0.14)]"
+            : "border-border/70 shadow-[0_2px_10px_oklch(0.3_0.05_258/0.06)]"
+        }`}
+      >
         <button aria-label="Open menu" onClick={() => setOpen(true)} className={iconBtn}><Menu className="h-6 w-6" /></button>
-        <Brand />
+        <HeaderBrand />
         <DropdownMenu>
-          <DropdownMenuTrigger className="ml-2 hidden items-center gap-1 rounded-md px-3 py-2 text-sm font-semibold text-primary transition hover:bg-accent md:flex">
+          <DropdownMenuTrigger className="ml-1 hidden items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold text-primary transition hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex">
             Explore <ChevronDown className="h-4 w-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">
@@ -82,9 +107,9 @@ export function SiteHeader() {
             <DropdownMenuItem asChild><Link to="/courses" className="cursor-pointer font-semibold text-primary">View all courses</Link></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="mx-4 hidden max-w-md flex-1 lg:block"><SearchBox /></div>
+        <div className="mx-2 hidden max-w-md flex-1 lg:block"><SearchBox /></div>
         <div className="ml-auto flex items-center gap-1">
-          <Link to="/my-learning" className="hidden rounded-md px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary md:block">My Learning</Link>
+          <Link to="/my-learning" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
           <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>
           <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden sm:grid`}><CircleHelp className="h-5 w-5" /></Link>
           <Popover>
@@ -106,7 +131,7 @@ export function SiteHeader() {
             </PopoverContent>
           </Popover>
           <DropdownMenu>
-            <DropdownMenuTrigger aria-label="Account" className="ml-1 grid h-10 w-10 place-items-center rounded-full bg-navy text-navy-foreground"><User className="h-4 w-4" /></DropdownMenuTrigger>
+            <DropdownMenuTrigger aria-label="Account" className="ml-0.5 grid h-10 w-10 place-items-center rounded-full bg-navy text-navy-foreground transition hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-11 sm:w-11"><User className="h-4 w-4" /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               {user ? (
                 <>
@@ -133,7 +158,7 @@ export function SiteHeader() {
       </div>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-80">
-          <SheetHeader><SheetTitle asChild><div><Brand /></div></SheetTitle></SheetHeader>
+          <SheetHeader><SheetTitle asChild><div><HeaderBrand /></div></SheetTitle></SheetHeader>
           <div className="mt-4 px-4 md:hidden"><SearchBox /></div>
           <nav className="mt-4 flex flex-col px-2">
             {[...drawerLinks.filter((l) => !(user && l.to === "/login")), ...extra.map((l) => ({ ...l, to: l.to as string })), ...(user ? [{ to: "/certificates", label: "Certificates" }] : [])].map((l) => (
@@ -142,7 +167,7 @@ export function SiteHeader() {
                 to={l.to as "/"}
                 {..."hash" in l ? { hash: l.hash } : {}}
                 onClick={() => setOpen(false)}
-                className="rounded-md px-3 py-3 text-[15px] font-medium text-foreground transition hover:bg-accent hover:text-primary"
+                className="rounded-full px-4 py-3 text-[15px] font-medium text-foreground transition hover:bg-accent hover:text-primary"
                 activeProps={{ className: "text-primary" }}
                 activeOptions={{ exact: true }}
               >
