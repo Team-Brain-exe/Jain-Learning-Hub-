@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronDown, CircleHelp, Menu, Search, User } from "lucide-react";
+import { ArrowRight, Bell, CalendarDays, ChevronDown, CircleHelp, Menu, Search, User } from "lucide-react";
 import { useAuth, signOut } from "@/hooks/use-auth";
-import { markAllRead, usePlatform } from "@/data/platform";
+import { markAllRead, useAllCourses, usePlatform } from "@/data/platform";
 import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -71,6 +71,8 @@ export function SiteHeader() {
   const unread = notes.filter((n) => !n.read).length;
   const extra = user ? roleLinks[user.role] : [];
   const onHome = useLocation({ select: (l) => l.pathname }) === "/";
+  const allCourses = useAllCourses();
+  const countIn = (name: string) => allCourses.filter((c) => c.category === name).length;
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -92,20 +94,43 @@ export function SiteHeader() {
         <button aria-label="Open menu" onClick={() => setOpen(true)} className={`${iconBtn} lg:hidden`}><Menu className="h-6 w-6" /></button>
         <HeaderBrand />
         <DropdownMenu>
-          <DropdownMenuTrigger className="ml-1 hidden items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold text-primary transition hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex">
-            Explore <ChevronDown className="h-4 w-4" />
+          <DropdownMenuTrigger className="group ml-1 hidden items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary data-[state=open]:bg-accent data-[state=open]:text-primary md:flex">
+            Explore <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64">
-            <DropdownMenuLabel>Browse by category</DropdownMenuLabel>
-            {categories.map((c) => (
-              <DropdownMenuItem key={c.name} asChild>
-                <Link to="/courses" search={{ category: c.name }} className="cursor-pointer gap-2">
-                  <CategoryIcon name={c.icon} className="h-4 w-4 text-primary" /> {c.name}
+          {/* a two-column panel: each subject with its icon tile and a real course count */}
+          <DropdownMenuContent align="start" sideOffset={12} className="w-[min(560px,calc(100vw-2rem))] rounded-[22px] border-border p-2.5 shadow-[0_24px_60px_oklch(0.3_0.05_258/0.18)]">
+            <DropdownMenuLabel className="px-3 pb-2 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Browse by subject</DropdownMenuLabel>
+            <div className="grid gap-1 sm:grid-cols-2">
+              {categories.map((c) => {
+                const n = countIn(c.name);
+                return (
+                  <DropdownMenuItem key={c.name} asChild>
+                    <Link to="/courses" search={{ category: c.name }} className="group/item cursor-pointer items-center gap-3 rounded-2xl p-2.5 focus:bg-accent">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary transition-colors group-hover/item:bg-primary group-hover/item:text-primary-foreground group-focus/item:bg-primary group-focus/item:text-primary-foreground">
+                        <CategoryIcon name={c.icon} className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-foreground">{c.name}</span>
+                        <span className="block text-xs text-muted-foreground">{n ? `${n} ${n === 1 ? "course" : "courses"}` : "No courses yet"}</span>
+                      </span>
+                    </Link>
+                  </DropdownMenuItem>
+                );
+              })}
+            </div>
+            <DropdownMenuSeparator className="mx-1 my-2" />
+            <div className="flex flex-wrap gap-1 px-1 pb-1">
+              <DropdownMenuItem asChild>
+                <Link to="/courses" className="cursor-pointer gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary focus:bg-accent">
+                  View all courses <ArrowRight className="h-4 w-4" />
                 </Link>
               </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild><Link to="/courses" className="cursor-pointer font-semibold text-primary">View all courses</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/" hash="paths" className="cursor-pointer gap-2 rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 focus:bg-accent">
+                  <CalendarDays className="h-4 w-4" /> Plan your term
+                </Link>
+              </DropdownMenuItem>
+            </div>
           </DropdownMenuContent>
         </DropdownMenu>
         {/* the homepage hero has its own large search, so the header skips it there */}
@@ -118,11 +143,12 @@ export function SiteHeader() {
         <div className={`flex items-center gap-1 ${onHome ? "" : "ml-auto"}`}>
           <Link to="/my-learning" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
           {!onHome && <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>}
-          <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden sm:grid`}><CircleHelp className="h-5 w-5" /></Link>
+          <div className="flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
+          <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden h-9 w-9 hover:bg-card sm:grid`}><CircleHelp className="h-[18px] w-[18px]" /></Link>
           <Popover>
-            <PopoverTrigger aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`${iconBtn} relative`}>
-              <Bell className="h-5 w-5" />
-              {unread > 0 && <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{unread}</span>}
+            <PopoverTrigger aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`${iconBtn} relative h-9 w-9 hover:bg-card data-[state=open]:bg-card data-[state=open]:text-primary`}>
+              <Bell className="h-[18px] w-[18px]" />
+              {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-card">{unread}</span>}
             </PopoverTrigger>
             <PopoverContent align="end" className="w-80">
               <div className="flex items-center justify-between"><p className="text-sm font-semibold">Notifications</p>{unread > 0 && user && <button className="text-xs font-semibold text-primary" onClick={() => markAllRead(user.id)}>Mark all read</button>}</div>
@@ -137,6 +163,7 @@ export function SiteHeader() {
               </ul>
             </PopoverContent>
           </Popover>
+          </div>
           {onHome && (
             <>
               <span aria-hidden className="mx-1 hidden h-6 w-px bg-border lg:block" />
