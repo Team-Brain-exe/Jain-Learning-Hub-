@@ -38,12 +38,11 @@ export function SearchBox({ size = "md", initial = "" }: { size?: "md" | "lg"; i
 
 function HeaderBrand() {
   return (
-    <Link to="/" aria-label="JAIN Learning Hub, home" className="flex shrink-0 items-center gap-2 rounded-full pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-      <JgiLogo className="h-8 w-8" />
-      <span className="flex items-baseline gap-1.5 whitespace-nowrap">
-        <span className="text-[17px] font-extrabold tracking-tight text-navy">JAIN</span>
-        <span className="hidden text-[15px] font-semibold text-navy/80 sm:inline">Learning Hub</span>
-      </span>
+    // Co-brand: the JAIN lockup (which already carries the JAIN wordmark) × Learning Hub.
+    <Link to="/" aria-label="JAIN × Learning Hub, home" className="flex min-w-0 shrink items-center gap-1.5 rounded-full pl-1 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:shrink-0 sm:gap-2.5 sm:pl-2 sm:pr-2">
+      <JgiLogo className="h-6 w-[54px] sm:h-9 sm:w-[81px]" />
+      <span aria-hidden className="hidden text-lg font-light text-navy/50 sm:inline">×</span>
+      <span className="whitespace-nowrap text-sm font-bold tracking-tight text-navy sm:text-[17px]">Learning Hub</span>
     </Link>
   );
 }
@@ -88,7 +87,8 @@ export function SiteHeader() {
             : "border-border/70 shadow-[0_2px_10px_oklch(0.3_0.05_258/0.06)]"
         }`}
       >
-        <button aria-label="Open menu" onClick={() => setOpen(true)} className={iconBtn}><Menu className="h-6 w-6" /></button>
+        {/* the drawer only adds links the bar hides on small screens; at lg+ everything is already in the bar */}
+        <button aria-label="Open menu" onClick={() => setOpen(true)} className={`${iconBtn} lg:hidden`}><Menu className="h-6 w-6" /></button>
         <HeaderBrand />
         <DropdownMenu>
           <DropdownMenuTrigger className="ml-1 hidden items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold text-primary transition hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex">
