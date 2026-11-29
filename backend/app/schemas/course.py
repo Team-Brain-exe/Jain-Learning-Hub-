@@ -136,6 +136,7 @@ class CourseUpdateRequest(BaseModel):
     category: Optional[str] = None
     level: Optional[str] = None
     thumbnail_url: Optional[str] = None
+    modules: Optional[List[ModuleCreate]] = None
 
 class CourseResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
