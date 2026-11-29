@@ -29,7 +29,7 @@ import {
   card,
   Empty,
   fmtDateTime,
-  RequireRole,
+  RequireCreatorAccess,
   StatusBadge,
 } from "@/components/studio/ui";
 
@@ -41,9 +41,9 @@ export const Route = createFileRoute("/creator/$id")({
     ],
   }),
   component: () => (
-    <RequireRole roles={["creator"]}>
+    <RequireCreatorAccess>
       <Builder />
-    </RequireRole>
+    </RequireCreatorAccess>
   ),
 });
 

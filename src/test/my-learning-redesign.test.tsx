@@ -324,6 +324,7 @@ describe("Learning Dashboard Redesign Components", () => {
         role: "learner",
         token: null,
         isSignedIn: true,
+        isRestoring: false,
       });
 
       vi.mocked(useAllCourses).mockReturnValue(courses);
@@ -352,6 +353,7 @@ describe("Learning Dashboard Redesign Components", () => {
         role: "learner",
         token: null,
         isSignedIn: true,
+        isRestoring: false,
       });
 
       vi.mocked(useAllCourses).mockReturnValue(courses);
@@ -382,6 +384,7 @@ describe("Learning Dashboard Redesign Components", () => {
         role: "learner",
         token: null,
         isSignedIn: true,
+        isRestoring: false,
       });
 
       vi.mocked(useAllCourses).mockReturnValue(courses);
@@ -442,6 +445,7 @@ describe("Learning Dashboard Redesign Components", () => {
         role: "learner",
         token: null,
         isSignedIn: true,
+        isRestoring: false,
       });
 
       vi.mocked(useAllCourses).mockReturnValue(courses);

@@ -3,11 +3,11 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { createDraft, deleteDraft, usePlatform, type Status } from "@/data/platform";
 import { useAuth } from "@/hooks/use-auth";
-import { btn, btnGhost, btnOutline, Empty, fmtDate, PageHeader, RequireRole, StatusBadge } from "@/components/studio/ui";
+import { btn, btnGhost, btnOutline, Empty, fmtDate, PageHeader, RequireCreatorAccess, StatusBadge } from "@/components/studio/ui";
 
 export const Route = createFileRoute("/creator/")({
   head: () => ({ meta: [{ title: "Creator Studio — JAIN FET Learning Hub" }, { name: "description", content: "Create, submit and track your courses." }] }),
-  component: () => <RequireRole roles={["creator"]}><Studio /></RequireRole>,
+  component: () => <RequireCreatorAccess><Studio /></RequireCreatorAccess>,
 });
 
 const groups: { title: string; statuses: Status[] }[] = [

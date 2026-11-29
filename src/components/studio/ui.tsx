@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useMyUploadPermissions } from "@/hooks/use-my-upload-permissions";
 import { statusLabel, type Role, type Status } from "@/data/platform";
 
 export const input = "mt-1.5 w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60";
@@ -53,6 +54,106 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
     return <Blocked title="You don't have access to this page" body={`This area is for: ${roles.join(" / ")}. You are signed in as ${user.role}.`}><Link to="/login" className={btnOutline}>Switch demo account</Link></Blocked>;
   return <>{children}</>;
 }
+
+/**
+ * Creator Studio is available to demo creators and to authenticated backend
+ * students once faculty has approved at least one upload permission.
+ *
+ * This is a UI gate only; the backend remains responsible for enforcing the
+ * same permission requirement for course operations.
+ */
+export function RequireCreatorAccess({ children }: { children: ReactNode }) {
+  const { user, role, token, isSignedIn, isRestoring } = useAuth();
+  const shouldCheckPermissions =
+    !isRestoring && isSignedIn && role === "learner" && Boolean(token);
+  const { items, loading, error, retry } = useMyUploadPermissions(
+    shouldCheckPermissions,
+  );
+
+  if (isRestoring) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center" role="status">
+        <p className="text-sm text-muted-foreground">
+          Restoring your sign-in…
+        </p>
+      </div>
+    );
+  }
+
+  if (!isSignedIn || !user) {
+    return (
+      <Blocked title="Sign in required" body="Please sign in to continue.">
+        <Link to="/login" search={{ review: undefined }} className={btn}>Sign in</Link>
+      </Blocked>
+    );
+  }
+
+  // Preserve the existing demo creator workflow without making an API call.
+  if (role === "creator") return <>{children}</>;
+
+  if (role !== "learner") {
+    return (
+      <Blocked
+        title="You don't have access to this page"
+        body="Creator Studio is available to approved student creators."
+      >
+        <Link to="/my-learning" className={btnOutline}>Back to My Learning</Link>
+      </Blocked>
+    );
+  }
+
+  if (!token) {
+    return (
+      <Blocked
+        title="Backend sign-in required"
+        body="Sign in with your registered student account so we can verify your upload permission."
+      >
+        <Link to="/login" search={{ review: undefined }} className={btn}>Sign in</Link>
+      </Blocked>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center" role="status">
+        <p className="text-sm text-muted-foreground">
+          Checking your Creator Studio eligibility…
+        </p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div role="alert">
+        <Blocked
+          title="We couldn't verify your upload permission"
+          body={error}
+        >
+          <button type="button" className={btnOutline} onClick={retry}>
+            Try again
+          </button>
+        </Blocked>
+      </div>
+    );
+  }
+
+  if (!items.some((permission) => permission.status === "approved")) {
+    return (
+      <Blocked
+        title="Approved upload permission required"
+        body="Creator Studio becomes available after faculty approves at least one upload permission."
+      >
+        <Link to="/my-permissions" className={btn}>
+          Manage upload permissions
+        </Link>
+      </Blocked>
+    );
+  }
+
+  return <>{children}</>;
+}
+
 function Blocked({ title, body, children }: { title: string; body: string; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-md px-4 py-24 text-center">
