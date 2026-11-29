@@ -60,3 +60,19 @@ STORAGE_URL_EXPIRY_SECONDS=3600
 - **`GET /api/courses/{id}/certificate-eligibility` & `POST /api/admin/certificates/issue`**:
   - `COURSE_COMPLETION`: Published course + active enrollment + 100% lessons completed + quiz passed (if quiz exists).
   - `PEER_EDUCATOR`: Student creator + published course + `student` role + approved upload permission on the course.
+
+
+---
+
+## 5. Creator Courses, Revision, Resubmission & Quiz Persistence APIs
+
+- **`GET /api/courses/me`** (Student JWT): Returns `List[CourseResponse]` for all courses created by the logged-in student across `DRAFT`, `SUBMITTED`, `FACULTY_REVIEW`, `REVISION_REQUESTED`, `REJECTED`, and `PUBLISHED`, including `review_remarks`.
+- **`PATCH /api/courses/{id}`** (Student owner JWT, blocked in `AI_PROCESSING`, `FACULTY_REVIEW`, `PUBLISHED`):
+  - Updates `title`, `description`, `category`, `level`, `thumbnail_url`, and optionally replaces `modules` + `lessons` + `media_asset_id` (validating asset ownership and `FINALIZED` status).
+- **`POST /api/courses/{id}/resubmit`** (Student owner JWT):
+  - Accepts optional `{ "faculty_email": "...", "student_message": "..." }` and resubmits a `DRAFT`, `REVISION_REQUESTED`, or `REJECTED` course for AI verification + faculty review.
+- **`PUT /api/courses/{id}/quiz` & `POST /api/courses/{id}/quiz`** (Creator/Admin JWT, blocked in `AI_PROCESSING` / `FACULTY_REVIEW`):
+  - Request: `{ "title": "string", "passing_score_percentage": 70.0, "questions": [{ "question_text": "string", "options": ["A", "B"], "correct_option_index": 0, "order_index": 1 }] }`
+  - Returns `QuizManageResponse` persisted in SQLite.
+- **`DELETE /api/courses/{id}/quiz`** (Creator/Admin JWT): Deletes the course quiz.
+- **Multi-SMTP Failover (`backend/.env`)**: Configure `SMTP_USERNAME_1..4` and `SMTP_PASSWORD_1..4` (or `SMTP_USERNAME`/`SMTP_PASSWORD`/`SMTP_FROM_EMAIL`).
