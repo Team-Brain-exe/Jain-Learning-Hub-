@@ -50,6 +50,76 @@ def list_courses(
         query = query.filter(Course.category == category)
     return query.order_by(Course.created_at.desc()).all()
 
+
+@router.get("/me", response_model=List[CourseResponse])
+def list_my_created_courses(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("student")),
+):
+    """
+    List all courses created by the currently logged-in student across all lifecycle
+    statuses (DRAFT, SUBMITTED, FACULTY_REVIEW, REVISION_REQUESTED, REJECTED, PUBLISHED).
+    """
+    return (
+        db.query(Course)
+        .filter(Course.creator_id == user.id)
+        .order_by(Course.updated_at.desc())
+        .all()
+    )
+
+
+def _attach_validated_modules(
+    db: Session,
+    course: Course,
+    modules_data: list,
+    user_id: str,
+) -> None:
+    """Validate referenced media assets and attach modules/lessons to a course."""
+    for m_idx, m_data in enumerate(modules_data):
+        mod = Module(
+            title=m_data.title,
+            description=m_data.description,
+            order_index=m_data.order_index or m_idx,
+        )
+        for l_idx, l_data in enumerate(m_data.lessons):
+            if l_data.media_asset_id:
+                asset = db.query(MediaAsset).filter(MediaAsset.id == l_data.media_asset_id).first()
+                if not asset:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail=f"Referenced media asset '{l_data.media_asset_id}' not found.",
+                    )
+                if asset.uploader_id != user_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Access denied: You cannot attach another user's media asset.",
+                    )
+                if asset.upload_status != UploadSessionStatus.FINALIZED:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Referenced media asset must be finalized before attaching to a course.",
+                    )
+                if asset.permission_id != course.permission_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Media asset permission mismatch.",
+                    )
+                if asset.course_id is not None and asset.course_id != course.id:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Media asset already belongs to a course.",
+                    )
+                asset.course = course
+            lesson = Lesson(
+                title=l_data.title,
+                content=l_data.content,
+                duration_minutes=l_data.duration_minutes,
+                order_index=l_data.order_index or l_idx,
+                media_asset_id=l_data.media_asset_id,
+            )
+            mod.lessons.append(lesson)
+        course.modules.append(mod)
+
 @router.post("", response_model=CourseResponse, status_code=status.HTTP_201_CREATED)
 def create_course(
     payload: CourseCreateRequest,
@@ -81,55 +151,7 @@ def create_course(
         faculty_reviewer_id=permission.faculty_id
     )
 
-    for m_idx, m_data in enumerate(payload.modules):
-        mod = Module(
-            title=m_data.title,
-            description=m_data.description,
-            order_index=m_data.order_index or m_idx
-        )
-        for l_idx, l_data in enumerate(m_data.lessons):
-            if l_data.media_asset_id:
-                asset = db.query(MediaAsset).filter(MediaAsset.id == l_data.media_asset_id).first()
-                if not asset:
-                    raise HTTPException(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        detail=f"Referenced media asset '{l_data.media_asset_id}' not found."
-                    )
-                if asset.uploader_id != user.id:
-                    raise HTTPException(
-                        status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Access denied: You cannot attach another user's media asset."
-                    )
-                if asset.upload_status != UploadSessionStatus.FINALIZED:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail="Referenced media asset must be finalized before attaching to a course."
-                    )
-            # Validate asset permission and course association
-            if l_data.media_asset_id:
-                if asset.permission_id != permission.id:
-                    raise HTTPException(
-                        status_code=403,
-                        detail="Media asset permission mismatch."
-                    )
-
-                if asset.course_id is not None:
-                    raise HTTPException(
-                        status_code=409,
-                        detail="Media asset already belongs to a course."
-                    )
-
-                asset.course = course
-
-            lesson = Lesson(
-                title=l_data.title,
-                content=l_data.content,
-                duration_minutes=l_data.duration_minutes,
-                order_index=l_data.order_index or l_idx,
-                media_asset_id=l_data.media_asset_id
-            )
-            mod.lessons.append(lesson)
-        course.modules.append(mod)
+    _attach_validated_modules(db=db, course=course, modules_data=payload.modules, user_id=user.id)
 
     db.add(course)
     db.commit()
@@ -177,15 +199,32 @@ def update_course(
     if course.creator_id != user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You do not own this course.")
 
-    # Restrict edits if already in AI_PROCESSING or FACULTY_REVIEW
-    if course.status in [CourseLifecycleStatus.AI_PROCESSING, CourseLifecycleStatus.FACULTY_REVIEW]:
+    # Restrict edits if locked under review or already published
+    if course.status in [
+        CourseLifecycleStatus.AI_PROCESSING,
+        CourseLifecycleStatus.FACULTY_REVIEW,
+        CourseLifecycleStatus.PUBLISHED,
+    ]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Course cannot be edited while in '{course.status}' state."
         )
 
-    for field, val in payload.model_dump(exclude_unset=True).items():
+    update_data = payload.model_dump(exclude_unset=True)
+    modules_payload = update_data.pop("modules", None)
+
+    for field, val in update_data.items():
         setattr(course, field, val)
+
+    if modules_payload is not None:
+        course.modules.clear()
+        db.flush()
+        _attach_validated_modules(
+            db=db,
+            course=course,
+            modules_data=payload.modules or [],
+            user_id=user.id,
+        )
 
     db.commit()
     db.refresh(course)
@@ -311,6 +350,41 @@ def submit_course_for_review(
         ai_job_id=job.id,
         message=submission_message,
     )
+
+
+@router.post("/{id}/resubmit", response_model=CourseSubmissionResponse)
+def resubmit_revised_course(
+    id: str,
+    payload: CourseSubmissionRequest = None,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("student")),
+):
+    """
+    Student resubmits a revised or previously rejected course for faculty review.
+    Re-runs AI verification and notifies the assigned faculty reviewer.
+    """
+    course = db.query(Course).filter(Course.id == id).first()
+    if not course:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+
+    if course.creator_id != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You do not own this course.")
+
+    if course.status not in [
+        CourseLifecycleStatus.DRAFT,
+        CourseLifecycleStatus.REVISION_REQUESTED,
+        CourseLifecycleStatus.REJECTED,
+    ]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot resubmit course currently in '{course.status}' state.",
+        )
+
+    if course.status == CourseLifecycleStatus.REJECTED:
+        course.status = CourseLifecycleStatus.REVISION_REQUESTED
+        db.flush()
+
+    return submit_course_for_review(id=id, payload=payload, db=db, user=user)
 
 @router.get("/faculty/reviews", response_model=List[CourseResponse], tags=["Faculty Review"])
 def list_faculty_course_reviews(
