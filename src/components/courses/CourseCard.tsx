@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+﻿import { Link } from "@tanstack/react-router";
 import { Clock, Star, Users } from "lucide-react";
 import type { Course } from "@/data/courses";
 
@@ -26,7 +26,7 @@ export function CourseCard({ course }: { course: Course }) {
         <p className="mt-3 line-clamp-2 text-sm text-foreground/80">{course.description}</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
           <LevelBadge level={course.level} />
-          <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{course.weeks} weeks</span>
+          <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{course.weeks > 0 ? `${course.weeks} weeks` : "Self-paced"}</span>
           <span className="flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-warning text-warning" />{course.rating || "New"}</span>
           <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{course.learners.toLocaleString()}</span>
         </div>

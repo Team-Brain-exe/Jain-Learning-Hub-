@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
@@ -69,7 +70,9 @@ export function StudentPermissionStatus() {
     fetchFacultyDirectory()
       .then((result) => {
         if (!cancelled) {
-          setFaculty(result.filter((member) => member.is_active));
+          // The backend already returns only active faculty members.
+          // Its response does not include an is_active property.
+          setFaculty(result);
         }
       })
       .catch((err: unknown) => {
