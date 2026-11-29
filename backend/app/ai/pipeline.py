@@ -40,6 +40,7 @@ class AIReviewPipeline:
         all_segments: List[ContentSegment] = []
         transcripts_by_asset: Dict[str, List[ContentSegment]] = {}
         extraction_errors: List[str] = []
+        unprocessed_media_assets: List[str] = []
 
         # 1. Multi-format Extraction Stage
         for asset in assets:
@@ -63,6 +64,12 @@ class AIReviewPipeline:
                     continue
 
                 segments = extractor.extract(file_path=file_path, asset_id=asset_id, asset_name=file_name)
+                for seg in segments:
+                    if seg.metadata.get("error") or seg.text.startswith("[Extraction Failure:") or seg.text.startswith("[ERROR"):
+                        extraction_errors.append(f"{file_name}: {seg.metadata.get('error', seg.text)}")
+                    elif seg.metadata.get("transcription_available") is False or seg.metadata.get("is_unprocessed") is True:
+                        unprocessed_media_assets.append(file_name)
+
                 all_segments.extend(segments)
                 transcripts_by_asset[asset_id] = segments
                 logger.info(f"Extracted {len(segments)} segment(s) from asset {file_name} ({asset_id}).")
@@ -99,9 +106,16 @@ class AIReviewPipeline:
         if not all_segments and extraction_errors:
             job_status = "FAILED"
             summary = f"AI extraction failed for all assets: {'; '.join(extraction_errors[:3])}"
-        elif extraction_errors:
+        elif extraction_errors or unprocessed_media_assets:
             job_status = "PARTIAL"
-            summary = f"Processed with partial extractions. {total_issues} issue(s) flagged for faculty review."
+            details = []
+            if unprocessed_media_assets:
+                unique_unprocessed = list(dict.fromkeys(unprocessed_media_assets))
+                details.append(f"Speech transcription unavailable for: {', '.join(unique_unprocessed)} (manual faculty review required).")
+            if extraction_errors:
+                details.append(f"Extraction issues: {'; '.join(extraction_errors[:2])}.")
+            detail_str = " ".join(details)
+            summary = f"Processed with partial extractions. {detail_str} {total_issues} issue(s) flagged for faculty review."
         elif total_issues == 0:
             job_status = "COMPLETED"
             summary = "AI verification completed. No factual contradictions or unsupported claims identified."
