@@ -7,6 +7,14 @@ import pytest
 from app.services.notification_service import EmailNotificationService
 
 
+@pytest.fixture(autouse=True)
+def isolate_smtp_env(monkeypatch):
+    """Ensure local .env SMTP_USERNAME_*/SMTP_PASSWORD_* values do not leak into unit tests."""
+    for key in list(os.environ):
+        if key.startswith(("SMTP_USERNAME_", "SMTP_PASSWORD_", "SMTP_FROM_EMAIL_")):
+            monkeypatch.delenv(key, raising=False)
+
+
 def test_faculty_email_sent_with_synthetic_id(monkeypatch):
     """Confirm notification sends with a synthetic test ID and points to /faculty/consent/{id}."""
     monkeypatch.setenv("SMTP_HOST", "smtp.gmail.com")
@@ -302,3 +310,45 @@ def test_faculty_email_default_frontend_base_url_port_8080(monkeypatch):
     assert result["status"] == "SENT"
     assert result["review_url"] == "http://localhost:8080/faculty/consent/req_default_port"
 
+
+def test_multi_smtp_numbered_accounts_and_failover(monkeypatch):
+    """Verify numbered SMTP_USERNAME_1/2 accounts work and failover when account 1 fails."""
+    monkeypatch.delenv("SMTP_USERNAME", raising=False)
+    monkeypatch.delenv("SMTP_PASSWORD", raising=False)
+    monkeypatch.delenv("SMTP_FROM_EMAIL", raising=False)
+    monkeypatch.setenv("SMTP_HOST", "smtp.gmail.com")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("SMTP_USERNAME_1", "account1@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD_1", "app-pass-1")
+    monkeypatch.setenv("SMTP_USERNAME_2", "account2@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD_2", "")  # incomplete -> skipped
+    monkeypatch.setenv("SMTP_USERNAME_3", "account3@gmail.com")
+    monkeypatch.setenv("SMTP_PASSWORD_3", "app-pass-3")
+    monkeypatch.setenv("FRONTEND_BASE_URL", "http://localhost:5173")
+
+    smtp_fail = MagicMock()
+    smtp_fail.__enter__.return_value = smtp_fail
+    smtp_fail.login.side_effect = Exception("SMTPAuthError")
+
+    smtp_ok = MagicMock()
+    smtp_ok.__enter__.return_value = smtp_ok
+
+    with patch(
+        "app.services.notification_service.smtplib.SMTP",
+        side_effect=[smtp_fail, smtp_ok],
+    ):
+        result = EmailNotificationService.send_faculty_upload_request_notification(
+            faculty_email="faculty@example.com",
+            faculty_name="Dr. Rao",
+            student_name="Student One",
+            request_id="req-multi-01",
+            title="Cloud Basics",
+            content_type="academic",
+            description="Multi-SMTP failover test",
+        )
+
+    assert result["status"] == "SENT"
+    smtp_fail.login.assert_called_once_with("account1@gmail.com", "app-pass-1")
+    smtp_ok.login.assert_called_once_with("account3@gmail.com", "app-pass-3")
+    sent_msg = smtp_ok.send_message.call_args.args[0]
+    assert sent_msg["From"] == "account3@gmail.com"
