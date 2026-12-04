@@ -84,11 +84,11 @@ function VideoPlaceholder({ title, minutes }: { title: string; minutes: number }
       <span className="absolute left-4 top-4 rounded-md bg-gold px-2 py-1 text-xs font-bold text-navy">
         Video placeholder
       </span>
-      <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-2 px-14 pb-8 text-center sm:gap-4 sm:pb-0">
         <button
           onClick={() => setPlaying((p) => !p)}
           aria-label={playing ? "Pause placeholder" : "Play placeholder"}
-          className="grid h-16 w-16 place-items-center rounded-full bg-primary-foreground text-navy transition hover:scale-105"
+          className="grid h-12 w-12 place-items-center sm:h-16 sm:w-16 rounded-full bg-primary-foreground text-navy transition hover:scale-105"
         >
           {playing ? (
             <span className="flex gap-1.5">
@@ -100,8 +100,8 @@ function VideoPlaceholder({ title, minutes }: { title: string; minutes: number }
           )}
         </button>
         <div>
-          <p className="text-lg font-semibold">{title}</p>
-          <p className="mt-1 text-sm text-navy-foreground/70">
+          <p className="text-base font-semibold sm:text-lg">{title}</p>
+          <p className="mt-1 hidden text-sm text-navy-foreground/70 sm:block">
             {playing
               ? "Lesson video not yet uploaded — this is a demo player."
               : "The lesson video will appear here once published."}
@@ -190,7 +190,7 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
   };
 
   const stageArrow =
-    "absolute top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-navy-foreground/90 text-navy shadow-lg transition hover:scale-105 hover:bg-navy-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold";
+    "absolute top-1/2 z-10 grid h-9 w-9 sm:h-11 sm:w-11 -translate-y-1/2 place-items-center rounded-full bg-navy-foreground/90 text-navy shadow-lg transition hover:scale-105 hover:bg-navy-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold";
 
   return (
     <div className="min-h-screen bg-background">
