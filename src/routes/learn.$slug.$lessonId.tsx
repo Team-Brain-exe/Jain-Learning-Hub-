@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-ro
 import { useEffect, useMemo, useState } from "react";
 import {
   Check,
+  Clock,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -241,61 +242,87 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
             )}
           </div>
 
-          <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <div className="flex flex-col gap-3 border-b border-border py-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6">
+            <div className="flex flex-col gap-5 py-6 md:flex-row md:items-end md:justify-between">
               <div className="min-w-0">
-                <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{lesson.title}</h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Section {lesson.moduleIndex + 1}: {lesson.moduleTitle} · Lesson {lesson.index + 1}{" "}
-                  of {lessons.length} · {lesson.minutes} min
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                  Section {lesson.moduleIndex + 1} · Lesson {lesson.index + 1} of {lessons.length}
                 </p>
+                <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-navy sm:text-[28px]">
+                  {lesson.title}
+                </h1>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  <span className="rounded-full bg-[oklch(0.96_0.025_258)] px-2.5 py-1 text-navy">
+                    {lesson.moduleTitle}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[oklch(0.96_0.06_95)] px-2.5 py-1 text-[oklch(0.42_0.1_80)]">
+                    <Clock className="h-3.5 w-3.5" /> {lesson.minutes} min
+                  </span>
+                  {isDone && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[oklch(0.94_0.07_152)] px-2.5 py-1 text-[oklch(0.42_0.13_152)]">
+                      <Check className="h-3.5 w-3.5" /> Completed
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-stretch gap-2">
+                <button
+                  type="button"
+                  onClick={toggleDone}
+                  className={`inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition ${isDone ? "border border-[oklch(0.72_0.17_152)] bg-card text-[oklch(0.42_0.13_152)] hover:bg-[oklch(0.94_0.07_152)]" : "bg-navy text-navy-foreground hover:bg-primary"}`}
+                >
+                  <Check className="h-4 w-4" /> {isDone ? "Completed · Undo" : "Mark as complete"}
+                </button>
                 {next && (
                   <button
                     type="button"
                     onClick={() => go(next.id)}
-                    className="mt-3 inline-flex max-w-full items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                    aria-label={`Up next: ${next.title}`}
+                    className="inline-flex h-11 max-w-[16rem] items-center gap-2 rounded-full border border-border bg-card pl-4 pr-3 text-left transition hover:border-navy"
                   >
-                    <span className="text-muted-foreground">Up next:</span>
-                    <span className="truncate">{next.title}</span>
-                    <ChevronRight className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0 leading-tight">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Up next
+                      </span>
+                      <span className="block truncate text-sm font-semibold text-navy">
+                        {next.title}
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-navy" />
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={toggleDone}
-                className={`inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition ${isDone ? "border border-success bg-card text-success" : "bg-primary text-primary-foreground hover:bg-primary/90"}`}
-              >
-                <Check className="h-4 w-4" /> {isDone ? "Completed · Undo" : "Mark as complete"}
-              </button>
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Lesson sections"
-              className="-mx-4 flex overflow-x-auto border-b border-border px-2 sm:mx-0 sm:px-0"
-            >
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  id={`tab-${t.id}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={tab === t.id}
-                  aria-controls="lesson-tabpanel"
-                  onClick={() => setTab(t.id)}
-                  className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition ${t.mobileOnly ? "lg:hidden" : ""} ${tab === t.id ? "border-navy text-navy" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-                >
-                  {t.label}
-                </button>
-              ))}
+            <div className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur-sm sm:mx-0 sm:px-0">
+              <div
+                role="tablist"
+                aria-label="Lesson sections"
+                className="flex gap-1 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-card"
+              >
+                {TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    id={`tab-${t.id}`}
+                    role="tab"
+                    type="button"
+                    aria-selected={tab === t.id}
+                    aria-controls="lesson-tabpanel"
+                    onClick={() => setTab(t.id)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${t.mobileOnly ? "lg:hidden" : ""} ${tab === t.id ? "bg-navy text-navy-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div
               id="lesson-tabpanel"
               role="tabpanel"
               aria-labelledby={`tab-${tab}`}
-              className="py-6"
+              className="py-5"
             >
               {tab === "content" && (
                 <div className="-mx-4 border-y border-border sm:mx-0 sm:rounded-lg sm:border lg:hidden">
@@ -310,29 +337,61 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
               )}
               {/* "Course content" is a mobile-only tab; on wide screens fall back to the overview. */}
               {(tab === "overview" || tab === "content") && (
-                <div className={tab === "content" ? "hidden lg:block" : ""}>
-                  <p className="leading-relaxed text-foreground/85">{content.description}</p>
-                  <dl className="mt-6 grid gap-4 rounded-lg border border-border p-4 text-sm sm:grid-cols-2">
-                    <div>
-                      <dt className="text-muted-foreground">Instructor</dt>
-                      <dd className="font-semibold">{course.instructor.name}</dd>
-                      <dd className="text-xs text-muted-foreground">{course.instructor.role}</dd>
+                <div
+                  className={`grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] ${tab === "content" ? "hidden lg:grid" : ""}`}
+                >
+                  <section>
+                    <h2 className="text-lg font-bold text-navy">About this lesson</h2>
+                    <p className="mt-2 leading-relaxed text-foreground/85">{content.description}</p>
+                  </section>
+
+                  <aside className="rounded-2xl border border-border bg-card p-4 shadow-card">
+                    <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                      About this course
+                    </h2>
+                    <div className="mt-3 flex items-center gap-3">
+                      <span
+                        aria-hidden
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[oklch(0.9_0.06_295)] text-sm font-bold text-[oklch(0.32_0.05_295)]"
+                      >
+                        {course.instructor.name
+                          .split(/\s+/)
+                          .filter((w) => !/^(dr|prof)\.?$/i.test(w))
+                          .slice(0, 2)
+                          .map((w) => w[0])
+                          .join("")}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{course.instructor.name}</p>
+                        <p className="line-clamp-2 text-xs text-muted-foreground">
+                          {course.instructor.role}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <dt className="text-muted-foreground">Level</dt>
-                      <dd className="font-semibold">{course.level}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Lessons</dt>
-                      <dd className="font-semibold">
-                        {lessons.length} lessons · {course.modules.length} sections
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Total video</dt>
-                      <dd className="font-semibold">{totalMinutes} min</dd>
-                    </div>
-                  </dl>
+                    <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-xl bg-[oklch(0.96_0.06_95)] px-2 py-2.5">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-[oklch(0.42_0.1_80)]">
+                          Level
+                        </dt>
+                        <dd className="mt-0.5 text-sm font-bold text-navy">{course.level}</dd>
+                      </div>
+                      <div className="rounded-xl bg-[oklch(0.94_0.07_152)] px-2 py-2.5">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-[oklch(0.42_0.13_152)]">
+                          Lessons
+                        </dt>
+                        <dd className="mt-0.5 text-sm font-bold text-navy">{lessons.length}</dd>
+                      </div>
+                      <div className="rounded-xl bg-[oklch(0.96_0.025_258)] px-2 py-2.5">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wide text-primary">
+                          Video
+                        </dt>
+                        <dd className="mt-0.5 text-sm font-bold text-navy">{totalMinutes}m</dd>
+                      </div>
+                    </dl>
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      {course.modules.length} sections · progress saved on this device (demo)
+                    </p>
+                  </aside>
                 </div>
               )}
               {tab === "notes" && (
@@ -420,9 +479,7 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
                 </div>
               )}
             </div>
-            <p className="pb-8 text-xs text-muted-foreground">
-              Progress is saved on this device only (demo).
-            </p>
+            <div className="pb-10" />
           </div>
         </div>
 
