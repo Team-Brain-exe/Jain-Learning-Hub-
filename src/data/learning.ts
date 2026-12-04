@@ -122,3 +122,21 @@ export function formatActivityTime(timestamp?: number | undefined): string {
     day: "numeric",
   });
 }
+
+export type MyCourseSort = "recent" | "title" | "progress";
+
+/** Search (title, case-insensitive) and sort the learner's own courses for the My Learning grid. */
+export function filterAndSortCourses<T extends { c: Course; p: { percent: number } }>(
+  items: T[],
+  opts: { query: string; sort: MyCourseSort; accessed: Record<string, number> },
+): T[] {
+  const q = opts.query.trim().toLowerCase();
+  const byTitle = (a: T, b: T) => a.c.title.localeCompare(b.c.title);
+  const out = q ? items.filter((x) => x.c.title.toLowerCase().includes(q)) : [...items];
+  if (opts.sort === "title") return out.sort(byTitle);
+  if (opts.sort === "progress")
+    return out.sort((a, b) => b.p.percent - a.p.percent || byTitle(a, b));
+  return out.sort(
+    (a, b) => (opts.accessed[b.c.slug] ?? -1) - (opts.accessed[a.c.slug] ?? -1) || byTitle(a, b),
+  );
+}
