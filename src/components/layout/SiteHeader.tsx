@@ -98,7 +98,7 @@ export function SiteHeader() {
         <button aria-label="Open menu" onClick={() => setOpen(true)} className={`${iconBtn} lg:hidden`}><Menu className="h-6 w-6" /></button>
         <HeaderBrand />
         <DropdownMenu>
-          <DropdownMenuTrigger className="group ml-1 hidden items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary data-[state=open]:bg-accent data-[state=open]:text-primary md:flex">
+          <DropdownMenuTrigger className="group hidden items-center gap-1 rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary data-[state=open]:bg-accent data-[state=open]:text-primary md:flex">
             Explore <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
           </DropdownMenuTrigger>
           {/* a two-column panel: each subject with its icon tile and a real course count */}
@@ -121,32 +121,39 @@ export function SiteHeader() {
                   </DropdownMenuItem>
                 );
               })}
-            </div>
-            <DropdownMenuSeparator className="mx-1 my-2" />
-            <div className="flex flex-wrap gap-1 px-1 pb-1">
+              {/* fills the last cell so the grid stays even */}
               <DropdownMenuItem asChild>
-                <Link to="/courses" className="cursor-pointer gap-2 rounded-full px-4 py-2 text-sm font-semibold text-primary focus:bg-accent">
-                  View all courses <ArrowRight className="h-4 w-4" />
+                <Link to="/courses" className="group/item cursor-pointer items-center gap-3 rounded-2xl bg-navy p-2.5 text-navy-foreground focus:bg-primary focus:text-primary-foreground">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15">
+                    <ArrowRight className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">View all courses</span>
+                    <span className="block text-xs text-navy-foreground/70">{allCourses.length} on the hub</span>
+                  </span>
                 </Link>
               </DropdownMenuItem>
+            </div>
+            <DropdownMenuSeparator className="mx-1 my-2" />
+            <div className="grid grid-cols-2 gap-2 px-1 pb-1">
               <DropdownMenuItem asChild>
-                <Link to="/" hash="paths" className="cursor-pointer gap-2 rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 focus:bg-accent">
+                <Link to="/" hash="paths" className="cursor-pointer justify-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-foreground/80 focus:bg-accent focus:text-primary">
                   <CalendarDays className="h-4 w-4" /> Plan your term
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/become-a-creator" className="cursor-pointer gap-2 rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 focus:bg-accent">
+                <Link to="/become-a-creator" className="cursor-pointer justify-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-foreground/80 focus:bg-accent focus:text-primary">
                   <GraduationCap className="h-4 w-4" /> Teach here
                 </Link>
               </DropdownMenuItem>
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
-          <Link to="/" hash="paths" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
+          <Link to="/" hash="paths" className="-ml-1 hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
             Paths
           </Link>
         <div className="flex items-center gap-1">
-          <Link to="/my-learning" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
+          <Link to="/my-learning" className="hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
           {showSearch && <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>}
           <div className="flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
           <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden h-9 w-9 hover:bg-card sm:grid`}><CircleHelp className="h-[18px] w-[18px]" /></Link>

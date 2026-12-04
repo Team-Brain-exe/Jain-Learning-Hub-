@@ -55,7 +55,7 @@ export const Route = createFileRoute("/my-learning")({
 function ProgressBar({ percent }: { percent: number }) {
   return (
     <div
-      className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
+      className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
       role="progressbar"
       aria-valuenow={percent}
       aria-valuemin={0}
@@ -283,46 +283,43 @@ function MyLearning() {
                       {inProgress.map(({ c, p, resume }) => (
                         <div
                           key={c.slug}
-                          className="group flex flex-col rounded-[22px] border border-border bg-card p-2 shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-hover"
+                          className="group flex items-center gap-4 rounded-[22px] border border-border bg-card p-2 pr-4 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-hover"
                         >
                           <div
-                            className={`relative h-24 w-full overflow-hidden rounded-[16px] ${coursePattern(c.slug)}`}
-                          >
-                            <div className="absolute left-3 top-3">
-                              <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-navy shadow-sm">
-                                {c.category}
-                              </span>
-                            </div>
-                          </div>
+                            aria-hidden
+                            className={`h-24 w-24 shrink-0 rounded-[16px] ${coursePattern(c.slug)}`}
+                          />
 
-                          <div className="flex flex-1 flex-col px-3 pb-2 pt-3">
+                          <div className="min-w-0 flex-1 py-1">
+                            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-primary">
+                              {c.category}
+                            </p>
                             <Link
                               to="/courses/$slug"
                               params={{ slug: c.slug }}
-                              className="font-display line-clamp-1 text-lg font-bold leading-snug text-foreground transition-colors hover:text-primary"
+                              className="font-display mt-0.5 line-clamp-1 text-base font-bold leading-snug text-foreground transition-colors hover:text-primary"
                             >
                               {c.title}
                             </Link>
-                            <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
+                            <p className="line-clamp-1 text-xs text-muted-foreground">
                               {c.instructor.name}
                             </p>
 
-                            <div className="mt-3 space-y-1.5">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-muted-foreground">Progress</span>
-                                <span className="font-bold text-foreground">{p.percent}%</span>
-                              </div>
+                            <div className="mt-2 flex items-center gap-2">
                               <ProgressBar percent={p.percent} />
-                              <p className="text-[11px] text-muted-foreground">
-                                {p.done} of {p.total} lessons complete
-                              </p>
+                              <span className="text-xs font-bold text-foreground">
+                                {p.percent}%
+                              </span>
                             </div>
 
-                            <div className="mt-3">
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                {p.done} of {p.total} lessons complete
+                              </p>
                               <Link
                                 to="/learn/$slug/$lessonId"
                                 params={{ slug: c.slug, lessonId: resume }}
-                                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-navy px-4 text-sm font-semibold text-navy-foreground transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-navy px-3 text-xs font-semibold text-navy-foreground transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                               >
                                 <PlayCircle className="h-3.5 w-3.5" />
                                 {p.done || lastMap[c.slug] ? "Continue Learning" : "Start Course"}
