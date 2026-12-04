@@ -20,7 +20,7 @@ export function LearningStats({
       value: enrolledCount,
       icon: BookOpen,
       iconColor: "text-primary",
-      bgColor: "bg-primary/10",
+      bgColor: "bg-[oklch(0.93_0.04_258)]",
       description: "Total courses joined",
     },
     {
@@ -28,8 +28,8 @@ export function LearningStats({
       label: "In Progress",
       value: inProgressCount,
       icon: Clock,
-      iconColor: "text-amber-600",
-      bgColor: "bg-amber-500/15",
+      iconColor: "text-[oklch(0.45_0.12_80)]",
+      bgColor: "bg-[oklch(0.95_0.07_95)]",
       description: "Active coursework",
     },
     {
@@ -37,8 +37,8 @@ export function LearningStats({
       label: "Lessons Completed",
       value: lessonsDoneCount,
       icon: CheckCircle2,
-      iconColor: "text-success",
-      bgColor: "bg-success/10",
+      iconColor: "text-[oklch(0.42_0.13_152)]",
+      bgColor: "bg-[oklch(0.93_0.07_152)]",
       description: "Completed modules",
     },
     {
@@ -46,8 +46,8 @@ export function LearningStats({
       label: "Courses Completed",
       value: completedCount,
       icon: Trophy,
-      iconColor: "text-amber-600",
-      bgColor: "bg-amber-500/15",
+      iconColor: "text-[oklch(0.32_0.05_295)]",
+      bgColor: "bg-[oklch(0.91_0.05_295)]",
       description: "Certificates earned",
     },
   ];
@@ -60,25 +60,25 @@ export function LearningStats({
           return (
             <div
               key={item.id}
-              className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-card transition-shadow hover:shadow-hover sm:p-5"
+              className={`flex flex-col justify-between rounded-[22px] p-4 transition hover:-translate-y-0.5 sm:p-5 ${item.bgColor}`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-semibold uppercase tracking-wider text-navy/70">
                   {item.label}
                 </span>
                 <span
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-lg ${item.bgColor}`}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm"
                   aria-hidden="true"
                 >
                   <Icon className={`h-5 w-5 ${item.iconColor}`} />
                 </span>
               </div>
 
-              <div className="mt-3">
-                <p className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              <div className="mt-6">
+                <p className="font-display text-4xl font-bold leading-none text-navy sm:text-5xl">
                   {item.value}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
+                <p className="mt-2 text-xs font-medium text-navy/65">{item.description}</p>
               </div>
             </div>
           );

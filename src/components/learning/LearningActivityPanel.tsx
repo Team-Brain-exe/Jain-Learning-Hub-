@@ -19,16 +19,19 @@ export function LearningActivityPanel({ items }: LearningActivityPanelProps) {
   return (
     <div
       aria-label="Recently Accessed Lessons"
-      className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6"
+      className="flex flex-col rounded-[22px] border border-border bg-card p-5 shadow-card sm:p-6"
     >
-      <div className="flex items-center justify-between pb-4 border-b border-border">
+      <div className="flex items-center justify-between pb-4">
         <div className="flex items-center gap-2">
-          <History className="h-5 w-5 text-primary" aria-hidden="true" />
-          <h2 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
-            Recent Activity
-          </h2>
+          <span
+            aria-hidden="true"
+            className="grid h-9 w-9 place-items-center rounded-full bg-[oklch(0.93_0.04_258)] text-primary"
+          >
+            <History className="h-4 w-4" />
+          </span>
+          <h2 className="font-display text-xl font-bold text-navy sm:text-2xl">Recent Activity</h2>
         </div>
-        <span className="text-xs font-medium text-muted-foreground">
+        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
           {items.length} {items.length === 1 ? "lesson" : "lessons"} logged
         </span>
       </div>
@@ -44,20 +47,17 @@ export function LearningActivityPanel({ items }: LearningActivityPanelProps) {
           </p>
         </div>
       ) : (
-        <ul className="mt-4 divide-y divide-border" role="list">
+        <ul className="mt-1 space-y-2" role="list">
           {items.map((item) => (
-            <li
-              key={`${item.course.slug}-${item.lessonId}`}
-              className="min-w-0 py-3 first:pt-0 last:pb-0"
-            >
+            <li key={`${item.course.slug}-${item.lessonId}`} className="min-w-0">
               <Link
                 to="/learn/$slug/$lessonId"
                 params={{ slug: item.course.slug, lessonId: item.lessonId }}
-                className="group flex flex-col gap-2 rounded-lg p-2.5 transition hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="group flex flex-col gap-2 rounded-2xl border border-border p-3 transition hover:border-primary/40 hover:bg-[oklch(0.97_0.015_258)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <span
-                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
+                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.93_0.04_258)] text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
                     aria-hidden="true"
                   >
                     <PlayCircle className="h-4 w-4" />
@@ -77,7 +77,7 @@ export function LearningActivityPanel({ items }: LearningActivityPanelProps) {
                     {item.progressPercent}% complete
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
+                    <span className="rounded-full bg-[oklch(0.95_0.07_95)] px-2.5 py-0.5 font-medium text-[oklch(0.42_0.1_80)]">
                       {formatActivityTime(item.timestamp)}
                     </span>
                     <ExternalLink

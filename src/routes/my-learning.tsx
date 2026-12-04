@@ -18,6 +18,8 @@ import { LearningStats } from "@/components/learning/LearningStats";
 import { ContinueLearningCard } from "@/components/learning/ContinueLearningCard";
 import { LearningActivityPanel } from "@/components/learning/LearningActivityPanel";
 import { LearningGoalsPanel } from "@/components/learning/LearningGoalsPanel";
+import { coursePattern } from "@/components/home/course-art";
+import homeCss from "@/components/home/home.css?url";
 
 export const Route = createFileRoute("/my-learning")({
   head: () => ({
@@ -35,6 +37,14 @@ export const Route = createFileRoute("/my-learning")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    // Homepage look: scoped palette, course patterns and the display face.
+    links: [
+      { rel: "stylesheet", href: homeCss },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&display=swap",
+      },
+    ],
   }),
   component: MyLearning,
 });
@@ -50,7 +60,7 @@ function ProgressBar({ percent }: { percent: number }) {
       aria-label={`Progress: ${percent}%`}
     >
       <div
-        className="h-full rounded-full bg-primary transition-all duration-300"
+        className="h-full rounded-full bg-[oklch(0.72_0.17_152)] transition-all duration-300"
         style={{ width: `${percent}%` }}
       />
     </div>
@@ -103,8 +113,8 @@ function MyLearning() {
   }));
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="home min-h-screen bg-background">
+      <div className="mx-auto max-w-[1400px] space-y-6 px-2 pb-16 pt-2 sm:space-y-8 sm:px-4 sm:pt-3">
         {/* M-1: Welcome Header */}
         <LearningWelcome
           userName={user?.name}
@@ -131,11 +141,11 @@ function MyLearning() {
 
         {/* State A: Zero Enrollments Empty State */}
         {!enrolled.length ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center sm:p-14 shadow-card">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <div className="home-dots rounded-[28px] border border-border bg-card p-8 text-center sm:p-14">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-(--h-yel) text-navy">
               <BookOpen className="h-7 w-7" />
             </div>
-            <h2 className="mt-4 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            <h2 className="font-display mt-4 text-[clamp(26px,3vw,36px)] font-bold leading-tight text-navy">
               You haven't enrolled in any courses yet
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground leading-relaxed">
@@ -145,7 +155,7 @@ function MyLearning() {
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 to="/courses"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:bg-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Compass className="h-4 w-4" />
                 Explore Courses
@@ -153,7 +163,7 @@ function MyLearning() {
               <Link
                 to="/courses/$slug"
                 params={{ slug: "python-programming-fundamentals" }}
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-primary/30 bg-card px-5 text-sm font-semibold text-primary transition hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-card px-6 text-sm font-semibold text-navy transition hover:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Sparkles className="h-4 w-4" />
                 Try Python Fundamentals
@@ -180,17 +190,22 @@ function MyLearning() {
               <div className="min-w-0 space-y-8 lg:col-span-2">
                 {/* In Progress Courses (State B) */}
                 <section aria-labelledby="in-progress-heading">
-                  <div className="flex items-center justify-between pb-3 border-b border-border">
+                  <div className="flex items-end justify-between pb-1">
                     <div className="flex items-center gap-2">
-                      <GraduationCap className="h-5 w-5 text-primary" />
+                      <span
+                        aria-hidden
+                        className="grid h-9 w-9 place-items-center rounded-full bg-[oklch(0.93_0.04_258)] text-primary"
+                      >
+                        <GraduationCap className="h-4 w-4" />
+                      </span>
                       <h2
                         id="in-progress-heading"
-                        className="text-lg font-bold tracking-tight text-foreground sm:text-xl"
+                        className="font-display text-2xl font-bold text-navy sm:text-[28px]"
                       >
                         In Progress Courses
                       </h2>
                     </div>
-                    <span className="text-xs font-semibold text-muted-foreground">
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                       {inProgress.length} {inProgress.length === 1 ? "course" : "courses"}
                     </span>
                   </div>
@@ -200,27 +215,23 @@ function MyLearning() {
                       {inProgress.map(({ c, p, resume }) => (
                         <div
                           key={c.slug}
-                          className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all hover:shadow-hover"
+                          className="group flex flex-col rounded-[22px] border border-border bg-card p-2 shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-hover"
                         >
-                          <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
-                            <img
-                              src={c.thumbnail}
-                              alt=""
-                              loading="lazy"
-                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
-                            <div className="absolute top-2.5 left-2.5">
-                              <span className="rounded-md bg-background/90 px-2 py-0.5 text-[11px] font-semibold text-primary backdrop-blur-xs">
+                          <div
+                            className={`relative h-36 w-full overflow-hidden rounded-[16px] ${coursePattern(c.slug)}`}
+                          >
+                            <div className="absolute left-3 top-3">
+                              <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-navy shadow-sm">
                                 {c.category}
                               </span>
                             </div>
                           </div>
 
-                          <div className="flex flex-1 flex-col p-5">
+                          <div className="flex flex-1 flex-col px-3 pb-3 pt-4">
                             <Link
                               to="/courses/$slug"
                               params={{ slug: c.slug }}
-                              className="font-bold leading-snug text-foreground hover:text-primary transition-colors line-clamp-1"
+                              className="font-display line-clamp-1 text-xl font-bold leading-snug text-foreground transition-colors hover:text-primary"
                             >
                               {c.title}
                             </Link>
@@ -239,11 +250,11 @@ function MyLearning() {
                               </p>
                             </div>
 
-                            <div className="mt-5 pt-3 border-t border-border/70">
+                            <div className="mt-5">
                               <Link
                                 to="/learn/$slug/$lessonId"
                                 params={{ slug: c.slug, lessonId: resume }}
-                                className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-navy px-4 text-sm font-semibold text-navy-foreground transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                               >
                                 <PlayCircle className="h-3.5 w-3.5" />
                                 {p.done || lastMap[c.slug] ? "Continue Learning" : "Start Course"}
@@ -254,7 +265,7 @@ function MyLearning() {
                       ))}
                     </div>
                   ) : (
-                    <div className="mt-4 rounded-xl border border-dashed border-border bg-card p-6 text-center">
+                    <div className="mt-4 rounded-[22px] border border-border bg-[oklch(0.95_0.05_152)] p-6 text-center">
                       <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
                       <p className="mt-2 text-sm font-semibold text-foreground">
                         All enrolled courses are completed!
@@ -264,7 +275,7 @@ function MyLearning() {
                       </p>
                       <Link
                         to="/courses"
-                        className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground"
+                        className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-full bg-navy px-5 text-sm font-semibold text-navy-foreground hover:bg-primary"
                       >
                         Explore Catalog
                       </Link>
@@ -274,17 +285,22 @@ function MyLearning() {
 
                 {/* Completed Courses Section (State C) */}
                 <section aria-labelledby="completed-heading">
-                  <div className="flex items-center justify-between pb-3 border-b border-border">
+                  <div className="flex items-end justify-between pb-1">
                     <div className="flex items-center gap-2">
-                      <Award className="h-5 w-5 text-amber-600" />
+                      <span
+                        aria-hidden
+                        className="grid h-9 w-9 place-items-center rounded-full bg-[oklch(0.95_0.07_95)] text-[oklch(0.45_0.12_80)]"
+                      >
+                        <Award className="h-4 w-4" />
+                      </span>
                       <h2
                         id="completed-heading"
-                        className="text-lg font-bold tracking-tight text-foreground sm:text-xl"
+                        className="font-display text-2xl font-bold text-navy sm:text-[28px]"
                       >
                         Completed Courses
                       </h2>
                     </div>
-                    <span className="text-xs font-semibold text-muted-foreground">
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                       {done.length} {done.length === 1 ? "course" : "courses"}
                     </span>
                   </div>
@@ -294,36 +310,38 @@ function MyLearning() {
                       {done.map(({ c }) => (
                         <li
                           key={c.slug}
-                          className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-card sm:p-5"
+                          className="flex flex-col justify-between rounded-[22px] border border-border bg-card p-4 shadow-card sm:p-5"
                         >
                           <div className="flex items-start gap-3">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success/15 text-success">
-                              <CheckCircle2 className="h-5 w-5" />
+                            <span
+                              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] text-navy ${coursePattern(c.slug)}`}
+                            >
+                              <CheckCircle2 className="h-5 w-5 rounded-full bg-white" />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <h3 className="font-bold text-sm text-foreground line-clamp-1">
+                              <h3 className="font-display line-clamp-1 text-base font-bold text-foreground">
                                 {c.title}
                               </h3>
                               <p className="text-xs text-muted-foreground">{c.instructor.name}</p>
-                              <span className="mt-1 inline-block text-[11px] font-semibold text-success">
+                              <span className="mt-2 inline-block rounded-full bg-[oklch(0.93_0.07_152)] px-2.5 py-0.5 text-[11px] font-semibold text-[oklch(0.42_0.13_152)]">
                                 100% Completed • All lessons finished
                               </span>
                             </div>
                           </div>
 
-                          <div className="mt-4 flex items-center justify-end gap-2 pt-3 border-t border-border/70 text-xs font-semibold">
+                          <div className="mt-4 flex items-center justify-end gap-2 text-xs font-semibold">
                             <Link
                               to="/learn/$slug/$lessonId"
                               params={{ slug: c.slug, lessonId: "1-1" }}
-                              className="inline-flex h-9 items-center rounded-md border border-border bg-background px-3 text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              className="inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-foreground hover:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                               Review
                             </Link>
                             <Link
                               to="/certificates"
-                              className="inline-flex h-9 items-center gap-1 rounded-md bg-secondary px-3 text-primary hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              className="inline-flex h-9 items-center gap-1 rounded-full bg-navy px-4 text-navy-foreground hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
-                              <Award className="h-3.5 w-3.5 text-amber-600" />
+                              <Award className="h-3.5 w-3.5 text-(--color-gold)" />
                               Certificate
                             </Link>
                           </div>
@@ -331,7 +349,7 @@ function MyLearning() {
                       ))}
                     </ul>
                   ) : (
-                    <div className="mt-4 rounded-xl border border-dashed border-border bg-card p-6 text-center">
+                    <div className="home-dots mt-4 rounded-[22px] border border-border bg-card p-6 text-center">
                       <p className="text-sm text-muted-foreground">
                         Finish every lesson in a course and your verified completion and certificate
                         link will appear here.
