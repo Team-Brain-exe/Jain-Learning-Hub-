@@ -33,13 +33,24 @@ export function SiteFooter() {
   return (
     <footer className="px-2 pb-2 sm:px-4 sm:pb-4">
       <div className="relative mx-auto max-w-[1400px] overflow-hidden rounded-[28px] bg-navy text-white">
-        <div aria-hidden className="flex h-1.5">
+        {/* white dot grid, strongest at the top and fading out behind the links */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: "radial-gradient(rgb(255 255 255 / 0.24) 1.3px, transparent 1.7px)",
+            backgroundSize: "20px 20px",
+            maskImage: "linear-gradient(to bottom, black 0%, black 35%, transparent 85%)",
+            WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 35%, transparent 85%)",
+          }}
+        />
+        <div aria-hidden className="relative flex h-1.5">
           {STRIPE.map((c) => (
             <span key={c} className="flex-1" style={{ background: c }} />
           ))}
         </div>
 
-        <div className="mx-auto max-w-7xl px-6 sm:px-10">
+        <div className="relative mx-auto max-w-7xl px-6 sm:px-10">
           {/* closing call to action */}
           <div className="flex flex-col gap-8 border-b border-white/10 py-12 lg:flex-row lg:items-end lg:justify-between lg:py-14">
             <p
@@ -165,7 +176,7 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="border-t border-white/10">
+        <div className="relative border-t border-white/10">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 px-6 py-5 text-xs text-white/50 sm:flex-row sm:items-center sm:justify-between sm:px-10">
             <p>© {year} JAIN FET Learning Hub. All rights reserved.</p>
             <p>
