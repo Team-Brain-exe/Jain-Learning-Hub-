@@ -53,7 +53,7 @@ export function LearningGoalsPanel({
           >
             <Target className="h-4 w-4" />
           </span>
-          <h2 className="font-display text-xl font-bold text-navy sm:text-2xl">
+          <h2 className="font-display text-xl font-bold leading-tight text-navy">
             Personal Weekly Goal
           </h2>
         </div>

@@ -32,14 +32,14 @@ export function LearningWelcome({
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 rotate-6 grid-cols-2 gap-3 opacity-90 xl:grid"
+        className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 rotate-6 grid-cols-2 gap-3 opacity-90 lg:grid"
       >
-        <div className="pat-python h-28 w-28 rounded-[20px] shadow-lg" />
-        <div className="pat-git h-28 w-28 rounded-[20px] shadow-lg" />
-        <div className="pat-dsa h-28 w-28 rounded-[20px] shadow-lg" />
-        <div className="pat-dbms h-28 w-28 rounded-[20px] shadow-lg" />
+        <div className="pat-python h-20 w-20 rounded-[16px] shadow-lg" />
+        <div className="pat-git h-20 w-20 rounded-[16px] shadow-lg" />
+        <div className="pat-dsa h-20 w-20 rounded-[16px] shadow-lg" />
+        <div className="pat-dbms h-20 w-20 rounded-[16px] shadow-lg" />
       </div>
-      <div className="relative flex flex-col gap-6 xl:pr-64">
+      <div className="relative flex flex-col gap-6 lg:pr-48">
         <div className="min-w-0 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-semibold text-navy">
@@ -48,7 +48,7 @@ export function LearningWelcome({
             <span className="text-xs font-medium text-white/75">JAIN FET Academic Hub</span>
           </div>
 
-          <h1 className="font-display mt-4 break-words text-[clamp(34px,4.6vw,58px)] font-bold leading-[0.98] text-white">
+          <h1 className="font-display mt-4 break-words text-[clamp(32px,3.6vw,50px)] font-bold leading-[0.98] text-white">
             Welcome back, <span className="text-(--h-yel)">{firstName}</span>
           </h1>
 

@@ -54,7 +54,7 @@ export function LearningStats({
 
   return (
     <section aria-label="Learner Overview Statistics">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         {statItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -74,8 +74,8 @@ export function LearningStats({
                 </span>
               </div>
 
-              <div className="mt-6">
-                <p className="font-display text-4xl font-bold leading-none text-navy sm:text-5xl">
+              <div className="mt-5">
+                <p className="font-display text-4xl font-bold leading-none text-navy">
                   {item.value}
                 </p>
                 <p className="mt-2 text-xs font-medium text-navy/65">{item.description}</p>

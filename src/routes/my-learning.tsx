@@ -3,10 +3,12 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  ChevronRight,
   Compass,
   GraduationCap,
   PlayCircle,
   Sparkles,
+  UserRound,
 } from "lucide-react";
 import { courseProgress, flattenLessons, resumeLessonId, type Course } from "@/data/courses";
 import { useLearner } from "@/hooks/use-enrollment";
@@ -67,6 +69,69 @@ function ProgressBar({ percent }: { percent: number }) {
   );
 }
 
+const quickLinkCls =
+  "group flex items-center justify-between rounded-2xl px-3 py-2.5 text-sm font-semibold text-foreground transition hover:bg-[oklch(0.96_0.025_258)] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
+/** Sidebar shortcuts: jump to a section of this page or to related pages. */
+function QuickLinks({ hasEnrollments }: { hasEnrollments: boolean }) {
+  return (
+    <nav
+      aria-label="Quick links"
+      className="rounded-[22px] border border-border bg-card p-3 shadow-card"
+    >
+      <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-navy/70">
+        Quick links
+      </p>
+      <ul>
+        {hasEnrollments && (
+          <>
+            <li>
+              <Link to="/my-learning" hash="in-progress-heading" className={quickLinkCls}>
+                <span className="flex items-center gap-2.5">
+                  <GraduationCap className="h-4 w-4 text-primary" /> In progress
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+              </Link>
+            </li>
+            <li>
+              <Link to="/my-learning" hash="completed-heading" className={quickLinkCls}>
+                <span className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 text-[oklch(0.55_0.15_152)]" /> Completed
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+              </Link>
+            </li>
+          </>
+        )}
+        <li>
+          <Link to="/certificates" className={quickLinkCls}>
+            <span className="flex items-center gap-2.5">
+              <Award className="h-4 w-4 text-[oklch(0.45_0.12_80)]" /> Certificates
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </Link>
+        </li>
+        <li>
+          <Link to="/profile" className={quickLinkCls}>
+            <span className="flex items-center gap-2.5">
+              <UserRound className="h-4 w-4 text-[oklch(0.45_0.08_295)]" /> Profile
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </Link>
+        </li>
+        <li>
+          <Link to="/courses" className={quickLinkCls}>
+            <span className="flex items-center gap-2.5">
+              <Compass className="h-4 w-4 text-primary" /> Browse courses
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </Link>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 function MyLearning() {
   const s = useLearner();
   const courses = useAllCourses();
@@ -114,80 +179,71 @@ function MyLearning() {
 
   return (
     <div className="home min-h-screen bg-background">
-      <div className="mx-auto max-w-[1400px] space-y-6 px-2 pb-16 pt-2 sm:space-y-8 sm:px-4 sm:pt-3">
-        {/* M-1: Welcome Header */}
-        <LearningWelcome
-          userName={user?.name}
-          topResumable={
-            top
-              ? {
-                  course: top.c,
-                  lessonId: top.resume,
-                  lessonTitle: getLessonName(top.c, top.resume),
-                }
-              : null
-          }
-          hasEnrollments={enrolled.length > 0}
-          completedCoursesCount={done.length}
-        />
+      <div className="mx-auto grid max-w-7xl items-start gap-6 px-2 pb-16 pt-2 sm:px-4 sm:pt-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+        {/* Main column: welcome, resume and your courses */}
+        <div className="min-w-0 space-y-6 sm:space-y-8">
+          {/* M-1: Welcome Header */}
+          <LearningWelcome
+            userName={user?.name}
+            topResumable={
+              top
+                ? {
+                    course: top.c,
+                    lessonId: top.resume,
+                    lessonTitle: getLessonName(top.c, top.resume),
+                  }
+                : null
+            }
+            hasEnrollments={enrolled.length > 0}
+            completedCoursesCount={done.length}
+          />
 
-        {/* M-2: Statistics Strip */}
-        <LearningStats
-          enrolledCount={enrolled.length}
-          lessonsDoneCount={lessonsDone}
-          completedCount={done.length}
-          inProgressCount={inProgress.length}
-        />
-
-        {/* State A: Zero Enrollments Empty State */}
-        {!enrolled.length ? (
-          <div className="home-dots rounded-[28px] border border-border bg-card p-8 text-center sm:p-14">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-(--h-yel) text-navy">
-              <BookOpen className="h-7 w-7" />
+          {/* State A: Zero Enrollments Empty State */}
+          {!enrolled.length ? (
+            <div className="home-dots rounded-[28px] border border-border bg-card p-8 text-center sm:p-14">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-(--h-yel) text-navy">
+                <BookOpen className="h-7 w-7" />
+              </div>
+              <h2 className="font-display mt-4 text-[clamp(26px,3vw,36px)] font-bold leading-tight text-navy">
+                You haven't enrolled in any courses yet
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground leading-relaxed">
+                Explore the engineering catalogue, view course outcomes and syllabus, and enroll to
+                start tracking your modules and certificates here.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <Link
+                  to="/courses"
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:bg-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Compass className="h-4 w-4" />
+                  Explore Courses
+                </Link>
+                <Link
+                  to="/courses/$slug"
+                  params={{ slug: "python-programming-fundamentals" }}
+                  className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-card px-6 text-sm font-semibold text-navy transition hover:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Try Python Fundamentals
+                </Link>
+              </div>
             </div>
-            <h2 className="font-display mt-4 text-[clamp(26px,3vw,36px)] font-bold leading-tight text-navy">
-              You haven't enrolled in any courses yet
-            </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground leading-relaxed">
-              Explore the engineering catalogue, view course outcomes and syllabus, and enroll to
-              start tracking your modules and certificates here.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                to="/courses"
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:bg-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <Compass className="h-4 w-4" />
-                Explore Courses
-              </Link>
-              <Link
-                to="/courses/$slug"
-                params={{ slug: "python-programming-fundamentals" }}
-                className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-card px-6 text-sm font-semibold text-navy transition hover:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <Sparkles className="h-4 w-4" />
-                Try Python Fundamentals
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-8 sm:space-y-10">
-            {/* M-3: Spotlight Continue Learning Card (State B) */}
-            {top && (
-              <ContinueLearningCard
-                course={top.c}
-                resumeLessonId={top.resume}
-                nextLessonTitle={getLessonName(top.c, top.resume)}
-                progressPercent={top.p.percent}
-                completedLessonsCount={top.p.done}
-                totalLessonsCount={top.p.total}
-              />
-            )}
+          ) : (
+            <div className="space-y-8 sm:space-y-10">
+              {/* M-3: Spotlight Continue Learning Card (State B) */}
+              {top && (
+                <ContinueLearningCard
+                  course={top.c}
+                  resumeLessonId={top.resume}
+                  nextLessonTitle={getLessonName(top.c, top.resume)}
+                  progressPercent={top.p.percent}
+                  completedLessonsCount={top.p.done}
+                  totalLessonsCount={top.p.total}
+                />
+              )}
 
-            {/* Dashboard Content Grid */}
-            <div className="grid gap-8 lg:grid-cols-3">
-              {/* Main Column (2 of 3 columns on large screens) */}
-              <div className="min-w-0 space-y-8 lg:col-span-2">
+              <div className="space-y-8">
                 {/* In Progress Courses (State B) */}
                 <section aria-labelledby="in-progress-heading">
                   <div className="flex items-end justify-between pb-1">
@@ -358,22 +414,36 @@ function MyLearning() {
                   )}
                 </section>
               </div>
-
-              {/* Sidebar Column (1 of 3 columns on large screens) */}
-              <div className="min-w-0 space-y-8">
-                {/* M-5: Learning Goals Panel */}
-                <LearningGoalsPanel
-                  totalLessonsDone={lessonsDone}
-                  completedCoursesCount={done.length}
-                  nextMilestone={nextMilestone}
-                />
-
-                {/* M-4: Learning Activity Panel (State D) */}
-                <LearningActivityPanel items={recentActivityItems} />
-              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+
+        {/* Sidebar: overview stats, weekly goal, recent activity and quick links */}
+        <aside aria-label="Learning overview" className="min-w-0 space-y-6">
+          {/* M-2: Statistics */}
+          <LearningStats
+            enrolledCount={enrolled.length}
+            lessonsDoneCount={lessonsDone}
+            completedCount={done.length}
+            inProgressCount={inProgress.length}
+          />
+
+          {enrolled.length > 0 && (
+            <>
+              {/* M-5: Learning Goals Panel */}
+              <LearningGoalsPanel
+                totalLessonsDone={lessonsDone}
+                completedCoursesCount={done.length}
+                nextMilestone={nextMilestone}
+              />
+
+              {/* M-4: Learning Activity Panel (State D) */}
+              <LearningActivityPanel items={recentActivityItems} />
+            </>
+          )}
+
+          <QuickLinks hasEnrollments={enrolled.length > 0} />
+        </aside>
       </div>
     </div>
   );
