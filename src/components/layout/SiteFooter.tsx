@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { categories } from "@/data/courses";
 import { JgiLogo } from "./Brand";
 
-/** Homepage accent colours, as a thin stripe across the top of the footer panel. */
+/** Homepage accent colours, shown as a row of small pills above the closing line. */
 const STRIPE = [
   "oklch(0.87 0.17 92)",
   "oklch(0.72 0.17 152)",
@@ -44,21 +44,22 @@ export function SiteFooter() {
             WebkitMaskImage: "linear-gradient(to bottom, black 0%, black 35%, transparent 85%)",
           }}
         />
-        <div aria-hidden className="relative flex h-1.5">
-          {STRIPE.map((c) => (
-            <span key={c} className="flex-1" style={{ background: c }} />
-          ))}
-        </div>
-
         <div className="relative mx-auto max-w-7xl px-6 sm:px-10">
           {/* closing call to action */}
           <div className="flex flex-col gap-8 border-b border-white/10 py-12 lg:flex-row lg:items-end lg:justify-between lg:py-14">
-            <p
-              className="max-w-2xl text-[clamp(30px,4vw,52px)] font-bold leading-[1.02] tracking-[-0.035em]"
-              style={{ fontFamily: '"Inter Tight", var(--font-sans)' }}
-            >
-              Learn from the people who teach you.
-            </p>
+            <div className="max-w-2xl">
+              <div aria-hidden className="mb-6 flex gap-1.5">
+                {STRIPE.map((c) => (
+                  <span key={c} className="h-1.5 w-8 rounded-full" style={{ background: c }} />
+                ))}
+              </div>
+              <p
+                className="text-[clamp(30px,4vw,52px)] font-bold leading-[1.02] tracking-[-0.035em]"
+                style={{ fontFamily: '"Inter Tight", var(--font-sans)' }}
+              >
+                Learn from the people who teach you.
+              </p>
+            </div>
             <div className="flex flex-wrap gap-3">
               <Link
                 to="/courses"
@@ -177,7 +178,7 @@ export function SiteFooter() {
         </div>
 
         <div className="relative border-t border-white/10">
-          <div className="mx-auto flex max-w-7xl flex-col gap-1 px-6 py-5 text-xs text-white/50 sm:flex-row sm:items-center sm:justify-between sm:px-10">
+          <div className="mx-auto flex max-w-7xl flex-col gap-1 px-6 py-5 text-xs text-white/50 sm:px-10">
             <p>© {year} JAIN FET Learning Hub. All rights reserved.</p>
             <p>
               Official university branding and certification are subject to institutional approval.
