@@ -19,7 +19,7 @@ export function PlayerTopBar({
   onOpenContent?: (() => void) | undefined;
 }) {
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-3 bg-navy px-3 text-navy-foreground sm:px-4">
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-navy-foreground/10 bg-navy px-3 text-navy-foreground shadow-sm sm:px-4">
       <Link
         to="/"
         aria-label="JAIN Learning Hub, home"
@@ -37,11 +37,16 @@ export function PlayerTopBar({
       </Link>
 
       <div
-        className="flex shrink-0 items-center gap-2"
+        className="flex shrink-0 items-center gap-2 rounded-full sm:bg-navy-foreground/10 sm:py-1 sm:pl-1 sm:pr-3"
         title={`${done} of ${total} lessons complete`}
       >
-        <ProgressRing percent={percent} />
-        <span className="hidden text-xs text-navy-foreground/80 sm:inline">{`${done} of ${total}`}</span>
+        <ProgressRing percent={percent} size={32} />
+        <span className="hidden leading-tight sm:block">
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-navy-foreground/65">
+            Your progress
+          </span>
+          <span className="block text-xs font-semibold">{`${done} of ${total}`}</span>
+        </span>
       </div>
 
       {onOpenContent && (

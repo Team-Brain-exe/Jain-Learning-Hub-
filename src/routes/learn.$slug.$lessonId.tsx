@@ -81,8 +81,8 @@ function VideoPlaceholder({ title, minutes }: { title: string; minutes: number }
   const [playing, setPlaying] = useState(false);
   return (
     <div className="relative aspect-video w-full overflow-hidden bg-navy text-navy-foreground">
-      <span className="absolute left-4 top-4 rounded-md bg-gold px-2 py-1 text-xs font-bold text-navy">
-        Video placeholder
+      <span className="absolute left-4 top-4 rounded-full border border-navy-foreground/25 bg-navy-foreground/10 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-navy-foreground/85">
+        Preview · video coming soon
       </span>
       <div className="flex h-full flex-col items-center justify-center gap-2 px-14 pb-8 text-center sm:gap-4 sm:pb-0">
         <button
@@ -190,7 +190,7 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
   };
 
   const stageArrow =
-    "absolute top-1/2 z-10 grid h-9 w-9 sm:h-11 sm:w-11 -translate-y-1/2 place-items-center rounded-full bg-navy-foreground/90 text-navy shadow-lg transition hover:scale-105 hover:bg-navy-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold";
+    "absolute top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-navy-foreground/90 text-navy shadow-lg transition hover:scale-105 hover:bg-navy-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold sm:h-11 sm:w-11 lg:opacity-0 lg:group-hover/stage:opacity-100";
 
   return (
     <div className="min-h-screen bg-background">
@@ -205,8 +205,8 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
       <div className="flex">
         <div className="min-w-0 flex-1">
           {/* Video stage: sized so the whole video fits under the bar on a laptop screen. */}
-          <div className="relative bg-navy">
-            <div className="mx-auto w-full max-w-[calc((100vh-6.5rem)*16/9)]">
+          <div className="group/stage relative overflow-hidden bg-[oklch(0.17_0.05_258)]">
+            <div className="mx-auto w-full max-w-[calc((100vh-6.5rem)*16/9)] shadow-[0_0_60px_rgb(0_0_0/0.35)]">
               {lesson.videoUrl ? (
                 <LessonVideo
                   url={lesson.videoUrl}
@@ -249,6 +249,17 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
                   Section {lesson.moduleIndex + 1}: {lesson.moduleTitle} · Lesson {lesson.index + 1}{" "}
                   of {lessons.length} · {lesson.minutes} min
                 </p>
+                {next && (
+                  <button
+                    type="button"
+                    onClick={() => go(next.id)}
+                    className="mt-3 inline-flex max-w-full items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                  >
+                    <span className="text-muted-foreground">Up next:</span>
+                    <span className="truncate">{next.title}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0" />
+                  </button>
+                )}
               </div>
               <button
                 type="button"

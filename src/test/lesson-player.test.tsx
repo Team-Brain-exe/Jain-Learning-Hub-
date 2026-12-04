@@ -90,4 +90,18 @@ describe("Lesson player", () => {
     fireEvent.click(screen.getByRole("button", { name: /course content/i }));
     expect(screen.getByRole("button", { name: "Close course content" })).toBeInTheDocument();
   });
+
+  it("links to the next lesson from Up next, and hides it on the last lesson", () => {
+    const { unmount } = render(<LessonView course={course} lesson={lessons[0]!} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(`Up next: ${lessons[1]!.title}`) }),
+    );
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/learn/$slug/$lessonId",
+      params: { slug: course.slug, lessonId: lessons[1]!.id },
+    });
+    unmount();
+    render(<LessonView course={course} lesson={lessons[lessons.length - 1]!} />);
+    expect(screen.queryByRole("button", { name: /Up next/ })).not.toBeInTheDocument();
+  });
 });

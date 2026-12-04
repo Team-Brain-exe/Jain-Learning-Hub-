@@ -22,6 +22,9 @@ export function CourseContent({
 }) {
   const currentModule = lessons.find((l) => l.id === currentId)?.moduleIndex ?? 0;
   const [open, setOpen] = useState<number[]>([currentModule]);
+  const doneCount = lessons.filter((l) => completed.includes(l.id)).length;
+  const totalMinutes = lessons.reduce((sum, l) => sum + l.minutes, 0);
+  const percent = lessons.length ? Math.round((doneCount / lessons.length) * 100) : 0;
 
   // Opening a lesson in another module expands that module.
   useEffect(() => {
@@ -79,7 +82,7 @@ export function CourseContent({
                     return (
                       <li
                         key={l.id}
-                        className={`flex items-start gap-3 py-2.5 pl-4 pr-4 ${current ? "bg-secondary" : "hover:bg-muted/60"}`}
+                        className={`flex items-start gap-3 border-l-[3px] py-2.5 pl-[13px] pr-4 transition-colors ${current ? "border-navy bg-secondary" : "border-transparent hover:bg-muted/60"}`}
                       >
                         <input
                           type="checkbox"
@@ -109,13 +112,29 @@ export function CourseContent({
             </section>
           );
         })}
+      </div>
 
+      <div className="shrink-0 space-y-3 border-t border-border bg-card p-4">
+        <div>
+          <div className="flex items-baseline justify-between text-xs">
+            <span className="font-semibold text-foreground">
+              {doneCount} of {lessons.length} lessons complete
+            </span>
+            <span className="text-muted-foreground">{totalMinutes} min total</span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div
+              className="h-full rounded-full bg-navy transition-all"
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+        </div>
         {hasQuiz && (
-          <div className="p-4">
+          <div>
             <Link
               to="/learn/$slug/quiz"
               params={{ slug: course.slug }}
-              className="flex items-center justify-center gap-2 rounded-md border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-secondary"
+              className="flex items-center justify-center gap-2 rounded-md bg-navy px-3 py-2.5 text-sm font-semibold text-navy-foreground hover:bg-navy/90"
             >
               <ClipboardCheck className="h-4 w-4" /> Take final assessment
             </Link>
