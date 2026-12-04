@@ -48,6 +48,16 @@ function HeaderBrand() {
   );
 }
 
+/** Homepage accent pairs (tile background + ink) for the subject icons in the Explore menu. */
+const SUBJECT_TONES = [
+  "bg-[oklch(0.94_0.08_95)] text-[oklch(0.42_0.1_80)]",
+  "bg-[oklch(0.93_0.07_152)] text-[oklch(0.42_0.13_152)]",
+  "bg-[oklch(0.92_0.05_258)] text-primary",
+  "bg-[oklch(0.91_0.06_35)] text-[oklch(0.42_0.1_35)]",
+  "bg-[oklch(0.91_0.05_295)] text-[oklch(0.36_0.08_295)]",
+  "bg-[oklch(0.92_0.06_200)] text-[oklch(0.38_0.08_200)]",
+] as const;
+
 const roleLinks = {
   creator: [{ to: "/creator", label: "Creator Studio" }],
   reviewer: [{ to: "/faculty", label: "Review Queue" }],
@@ -102,20 +112,28 @@ export function SiteHeader() {
             Explore <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
           </DropdownMenuTrigger>
           {/* a two-column panel: each subject with its icon tile and a real course count */}
-          <DropdownMenuContent align="start" sideOffset={12} className="w-[min(560px,calc(100vw-2rem))] rounded-[22px] border-border p-2.5 shadow-[0_24px_60px_oklch(0.3_0.05_258/0.18)]">
-            <DropdownMenuLabel className="px-3 pb-2 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Browse by subject</DropdownMenuLabel>
-            <div className="grid gap-1 sm:grid-cols-2">
-              {categories.map((c) => {
+          <DropdownMenuContent align="start" sideOffset={12} className="w-[min(580px,calc(100vw-2rem))] rounded-[26px] border-border p-3 shadow-[0_24px_60px_oklch(0.3_0.05_258/0.18)]">
+            <DropdownMenuLabel className="flex items-center justify-between px-2 pb-3 pt-1">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Browse by subject</span>
+              <span className="rounded-full bg-(--color-gold) px-2.5 py-0.5 text-[11px] font-bold text-navy">{allCourses.length} courses</span>
+            </DropdownMenuLabel>
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {categories.map((c, i) => {
                 const n = countIn(c.name);
+                const tone = SUBJECT_TONES[i % SUBJECT_TONES.length]!;
                 return (
                   <DropdownMenuItem key={c.name} asChild>
-                    <Link to="/courses" search={{ category: c.name }} className="group/item cursor-pointer items-center gap-3 rounded-2xl p-2.5 focus:bg-accent">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary transition-colors group-hover/item:bg-primary group-hover/item:text-primary-foreground group-focus/item:bg-primary group-focus/item:text-primary-foreground">
+                    <Link to="/courses" search={{ category: c.name }} className="group/item cursor-pointer items-center gap-3 rounded-[18px]! p-2 focus:bg-[oklch(0.96_0.025_258)]">
+                      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] transition-transform group-hover/item:-rotate-6 group-focus/item:-rotate-6 ${tone} ${n ? "" : "opacity-60"}`}>
                         <CategoryIcon name={c.icon} className="h-5 w-5" />
                       </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-foreground">{c.name}</span>
-                        <span className="block text-xs text-muted-foreground">{n ? `${n} ${n === 1 ? "course" : "courses"}` : "No courses yet"}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-[15px] font-bold tracking-[-0.02em] ${n ? "text-navy" : "text-navy/55"}`} style={{ fontFamily: '"Inter Tight", var(--font-sans)' }}>{c.name}</span>
+                        {n ? (
+                          <span className="block text-xs text-muted-foreground">{`${n} ${n === 1 ? "course" : "courses"}`}</span>
+                        ) : (
+                          <span className="mt-0.5 inline-block rounded-full bg-muted px-2 py-px text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Soon</span>
+                        )}
                       </span>
                     </Link>
                   </DropdownMenuItem>
@@ -123,26 +141,25 @@ export function SiteHeader() {
               })}
               {/* fills the last cell so the grid stays even */}
               <DropdownMenuItem asChild>
-                <Link to="/courses" className="group/item cursor-pointer items-center gap-3 rounded-2xl bg-navy p-2.5 text-navy-foreground focus:bg-primary focus:text-primary-foreground">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15">
-                    <ArrowRight className="h-5 w-5" />
-                  </span>
+                <Link to="/courses" className="group/item cursor-pointer items-center justify-between gap-3 rounded-[18px]! bg-primary p-2 pl-4 text-primary-foreground focus:bg-navy focus:text-navy-foreground">
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold">View all courses</span>
-                    <span className="block text-xs text-navy-foreground/70">{allCourses.length} on the hub</span>
+                    <span className="block text-[15px] font-bold tracking-[-0.02em]" style={{ fontFamily: '"Inter Tight", var(--font-sans)' }}>View all courses</span>
+                    <span className="block text-xs text-primary-foreground/75">Search, filter and sort</span>
+                  </span>
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-primary transition-transform group-hover/item:translate-x-0.5">
+                    <ArrowRight className="h-5 w-5" />
                   </span>
                 </Link>
               </DropdownMenuItem>
             </div>
-            <DropdownMenuSeparator className="mx-1 my-2" />
-            <div className="grid grid-cols-2 gap-2 px-1 pb-1">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               <DropdownMenuItem asChild>
-                <Link to="/" hash="paths" className="cursor-pointer justify-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-foreground/80 focus:bg-accent focus:text-primary">
+                <Link to="/" hash="paths" className="cursor-pointer justify-center gap-2 rounded-full! bg-(--color-gold) px-4 py-3 text-sm font-semibold text-navy focus:bg-(--color-gold) focus:text-navy focus:brightness-95">
                   <CalendarDays className="h-4 w-4" /> Plan your term
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/become-a-creator" className="cursor-pointer justify-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-foreground/80 focus:bg-accent focus:text-primary">
+                <Link to="/become-a-creator" className="cursor-pointer justify-center gap-2 rounded-full! bg-navy px-4 py-3 text-sm font-semibold text-navy-foreground focus:bg-primary focus:text-primary-foreground">
                   <GraduationCap className="h-4 w-4" /> Teach here
                 </Link>
               </DropdownMenuItem>
