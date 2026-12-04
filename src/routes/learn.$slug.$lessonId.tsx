@@ -266,11 +266,11 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-stretch gap-2">
+              <div className="grid shrink-0 grid-cols-2 gap-2 md:flex md:items-stretch">
                 <button
                   type="button"
                   onClick={toggleDone}
-                  className={`inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition ${isDone ? "border border-[oklch(0.72_0.17_152)] bg-card text-[oklch(0.42_0.13_152)] hover:bg-[oklch(0.94_0.07_152)]" : "bg-navy text-navy-foreground hover:bg-primary"}`}
+                  className={`inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm md:px-5 ${isDone ? "border border-[oklch(0.72_0.17_152)] bg-card text-[oklch(0.42_0.13_152)] hover:bg-[oklch(0.94_0.07_152)]" : "bg-navy text-navy-foreground hover:bg-primary"}`}
                 >
                   <Check className="h-4 w-4" /> {isDone ? "Completed · Undo" : "Mark as complete"}
                 </button>
@@ -279,7 +279,7 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
                     type="button"
                     onClick={() => go(next.id)}
                     aria-label={`Up next: ${next.title}`}
-                    className="inline-flex h-11 max-w-[16rem] items-center gap-2 rounded-full border border-border bg-card pl-4 pr-3 text-left transition hover:border-navy"
+                    className="inline-flex h-11 min-w-0 items-center justify-between gap-2 rounded-full border border-border bg-card pl-4 pr-3 text-left transition hover:border-navy md:max-w-[16rem]"
                   >
                     <span className="min-w-0 leading-tight">
                       <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -295,11 +295,11 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
               </div>
             </div>
 
-            <div className="sticky top-14 z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur-sm sm:mx-0 sm:px-0">
+            <div className="sticky top-14 z-20 -mx-4 bg-background/95 py-2 backdrop-blur-sm sm:mx-0 [&>div]:sm:px-1">
               <div
                 role="tablist"
                 aria-label="Lesson sections"
-                className="flex gap-1 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-card"
+                className="flex gap-2 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none] sm:gap-1 sm:rounded-full sm:border sm:border-border sm:bg-card sm:p-1 sm:shadow-card sm:[mask-image:none] [&::-webkit-scrollbar]:hidden"
               >
                 {TABS.map((t) => (
                   <button
@@ -310,7 +310,7 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
                     aria-selected={tab === t.id}
                     aria-controls="lesson-tabpanel"
                     onClick={() => setTab(t.id)}
-                    className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${t.mobileOnly ? "lg:hidden" : ""} ${tab === t.id ? "bg-navy text-navy-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${t.mobileOnly ? "lg:hidden" : ""} ${tab === t.id ? "bg-navy text-navy-foreground" : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground sm:border-transparent sm:bg-transparent"}`}
                   >
                     {t.label}
                   </button>
