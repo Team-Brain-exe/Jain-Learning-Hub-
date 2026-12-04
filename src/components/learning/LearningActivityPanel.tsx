@@ -29,11 +29,11 @@ export function LearningActivityPanel({ items }: LearningActivityPanelProps) {
           >
             <History className="h-4 w-4" />
           </span>
-          <h2 className="font-display text-xl font-bold leading-tight text-navy">
+          <h2 className="font-display whitespace-nowrap text-xl font-bold leading-tight text-navy">
             Recent Activity
           </h2>
         </div>
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
           {items.length} {items.length === 1 ? "lesson" : "lessons"} logged
         </span>
       </div>

@@ -20,6 +20,7 @@ import { LearningStats } from "@/components/learning/LearningStats";
 import { ContinueLearningCard } from "@/components/learning/ContinueLearningCard";
 import { LearningActivityPanel } from "@/components/learning/LearningActivityPanel";
 import { LearningGoalsPanel } from "@/components/learning/LearningGoalsPanel";
+import { FirstCertificateNudge } from "@/components/learning/FirstCertificateNudge";
 import { coursePattern } from "@/components/home/course-art";
 import homeCss from "@/components/home/home.css?url";
 
@@ -169,6 +170,17 @@ function MyLearning() {
 
   const nextMilestone = findNextMilestone(withP.map((x) => ({ course: x.c, progress: x.p })));
 
+  // The unfinished course with the most progress, for the "first certificate" nudge.
+  const closestEntry = [...inProgress].sort((a, b) => b.p.percent - a.p.percent)[0];
+  const closestToCertificate = closestEntry
+    ? {
+        course: closestEntry.c,
+        lessonId: closestEntry.resume,
+        remainingLessons: closestEntry.p.total - closestEntry.p.done,
+        percent: closestEntry.p.percent,
+      }
+    : null;
+
   const recentActivityItems = recent.map(({ c, p }) => ({
     course: c,
     lessonId: lastMap[c.slug]!,
@@ -267,14 +279,14 @@ function MyLearning() {
                   </div>
 
                   {inProgress.length > 0 ? (
-                    <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
                       {inProgress.map(({ c, p, resume }) => (
                         <div
                           key={c.slug}
                           className="group flex flex-col rounded-[22px] border border-border bg-card p-2 shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-hover"
                         >
                           <div
-                            className={`relative h-36 w-full overflow-hidden rounded-[16px] ${coursePattern(c.slug)}`}
+                            className={`relative h-24 w-full overflow-hidden rounded-[16px] ${coursePattern(c.slug)}`}
                           >
                             <div className="absolute left-3 top-3">
                               <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-navy shadow-sm">
@@ -283,11 +295,11 @@ function MyLearning() {
                             </div>
                           </div>
 
-                          <div className="flex flex-1 flex-col px-3 pb-3 pt-4">
+                          <div className="flex flex-1 flex-col px-3 pb-2 pt-3">
                             <Link
                               to="/courses/$slug"
                               params={{ slug: c.slug }}
-                              className="font-display line-clamp-1 text-xl font-bold leading-snug text-foreground transition-colors hover:text-primary"
+                              className="font-display line-clamp-1 text-lg font-bold leading-snug text-foreground transition-colors hover:text-primary"
                             >
                               {c.title}
                             </Link>
@@ -295,7 +307,7 @@ function MyLearning() {
                               {c.instructor.name}
                             </p>
 
-                            <div className="mt-4 space-y-1.5">
+                            <div className="mt-3 space-y-1.5">
                               <div className="flex items-center justify-between text-xs">
                                 <span className="text-muted-foreground">Progress</span>
                                 <span className="font-bold text-foreground">{p.percent}%</span>
@@ -306,11 +318,11 @@ function MyLearning() {
                               </p>
                             </div>
 
-                            <div className="mt-5">
+                            <div className="mt-3">
                               <Link
                                 to="/learn/$slug/$lessonId"
                                 params={{ slug: c.slug, lessonId: resume }}
-                                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-navy px-4 text-sm font-semibold text-navy-foreground transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-navy px-4 text-sm font-semibold text-navy-foreground transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                               >
                                 <PlayCircle className="h-3.5 w-3.5" />
                                 {p.done || lastMap[c.slug] ? "Continue Learning" : "Start Course"}
@@ -405,11 +417,8 @@ function MyLearning() {
                       ))}
                     </ul>
                   ) : (
-                    <div className="home-dots mt-4 rounded-[22px] border border-border bg-card p-6 text-center">
-                      <p className="text-sm text-muted-foreground">
-                        Finish every lesson in a course and your verified completion and certificate
-                        link will appear here.
-                      </p>
+                    <div className="mt-4">
+                      <FirstCertificateNudge closest={closestToCertificate} />
                     </div>
                   )}
                 </section>
