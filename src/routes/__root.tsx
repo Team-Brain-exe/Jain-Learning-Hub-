@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -16,6 +17,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { Toaster } from "@/components/ui/sonner";
 import { initializeAuth } from "@/hooks/use-auth";
+import { isLessonPlayerPath } from "@/lib/player-path";
 
 function NotFoundComponent() {
   return (
@@ -125,6 +127,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Lesson player pages bring their own slim bar instead of the site chrome.
+  const playerMode = useLocation({ select: (l) => isLessonPlayerPath(l.pathname) });
 
   useEffect(() => {
     void initializeAuth();
@@ -134,11 +138,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <div className="flex min-h-screen flex-col">
-        <SiteHeader />
+        {!playerMode && <SiteHeader />}
         <main className="flex-1">
           <Outlet />
         </main>
-        <SiteFooter />
+        {!playerMode && <SiteFooter />}
       </div>
       <Toaster position="top-center" />
     </QueryClientProvider>
