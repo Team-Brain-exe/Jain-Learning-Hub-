@@ -107,8 +107,8 @@ function MyLearning() {
           <p className="mt-2 text-sm text-navy-foreground/80 sm:text-base">
             {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
             {enrolled.length > 0 && (
-              <span>
-                {" · "}
+              <span className="block sm:inline">
+                <span className="hidden sm:inline">{" · "}</span>
                 {plural(enrolled.length, "course")} · {plural(lessonsDone, "lesson")} done ·{" "}
                 {done.length} completed
               </span>
