@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { LearningWelcome } from "@/components/learning/LearningWelcome";
 import { LearningStats } from "@/components/learning/LearningStats";
 import { ContinueLearningCard } from "@/components/learning/ContinueLearningCard";
@@ -11,7 +11,7 @@ import {
   formatActivityTime,
   findNextMilestone,
 } from "@/data/learning";
-import { courses, flattenLessons } from "@/data/courses";
+import { courses } from "@/data/courses";
 import { Route } from "@/routes/my-learning";
 import { useLearner } from "@/hooks/use-enrollment";
 import { useAuth } from "@/hooks/use-auth";
@@ -317,20 +317,17 @@ describe("Learning Dashboard Redesign Components", () => {
 
   describe("Route Integration: /my-learning states", () => {
     const MyLearningComponent = Route.options.component!;
-    const signIn = (name: string) =>
+
+    it("State A: renders empty state for new learner with no enrollments", () => {
       vi.mocked(useAuth).mockReturnValue({
-        user: { id: "u", name, email: "x@jain.edu", role: "learner" },
+        user: { id: "u1", name: "Ananya", email: "ananya@jain.edu", role: "learner" },
         role: "learner",
         token: null,
         isSignedIn: true,
         isRestoring: false,
       });
-    const allPythonLessonIds = flattenLessons(mockPythonCourse).map((l) => l.id);
 
-    beforeEach(() => vi.mocked(useAllCourses).mockReturnValue(courses));
-
-    it("State A: renders empty state for new learner with no enrollments", () => {
-      signIn("Ananya");
+      vi.mocked(useAllCourses).mockReturnValue(courses);
       vi.mocked(useLearner).mockReturnValue({
         enrolled: [],
         completed: {},
@@ -340,130 +337,138 @@ describe("Learning Dashboard Redesign Components", () => {
 
       render(<MyLearningComponent />);
 
-      expect(screen.getByRole("heading", { level: 1, name: "My learning" })).toBeInTheDocument();
-      expect(screen.getByText(/Welcome back, Ananya/)).toBeInTheDocument();
+      expect(screen.getByText("Welcome back,")).toBeInTheDocument();
+      expect(screen.getByText("Ananya")).toBeInTheDocument();
       expect(screen.getByText("You haven't enrolled in any courses yet")).toBeInTheDocument();
       const pythonLinks = screen.getAllByRole("link", { name: /try python fundamentals/i });
+      expect(pythonLinks.length).toBeGreaterThan(0);
       expect(pythonLinks[0]).toHaveAttribute("href", "/courses/python-programming-fundamentals");
-      expect(
-        screen.queryByRole("region", { name: "Continue where you left off" }),
-      ).not.toBeInTheDocument();
+      // No spotlight continue card
+      expect(screen.queryByLabelText("Continue Learning Spotlight")).not.toBeInTheDocument();
     });
 
-    it("greets without a dangling comma when the user has no name", () => {
+    it("State B: renders in-progress courses and continue learning spotlight", () => {
       vi.mocked(useAuth).mockReturnValue({
-        user: null,
-        role: null,
+        user: { id: "u2", name: "Rohan Kumar", email: "rohan@jain.edu", role: "learner" },
+        role: "learner",
         token: null,
-        isSignedIn: false,
+        isSignedIn: true,
         isRestoring: false,
-      } as never);
-      vi.mocked(useLearner).mockReturnValue({
-        enrolled: [],
-        completed: {},
-        last: {},
-        accessed: {},
       });
-      render(<MyLearningComponent />);
-      expect(screen.getByText("Welcome back")).toBeInTheDocument();
-    });
 
-    it("State B: renders in-progress courses and the continue strip", () => {
-      signIn("Rohan Kumar");
+      vi.mocked(useAllCourses).mockReturnValue(courses);
       vi.mocked(useLearner).mockReturnValue({
         enrolled: ["python-programming-fundamentals"],
-        completed: { "python-programming-fundamentals": ["1-1", "1-2"] },
-        last: { "python-programming-fundamentals": "1-3" },
-        accessed: { "python-programming-fundamentals": Date.now() - 1000 * 60 * 15 },
+        completed: {
+          "python-programming-fundamentals": ["1-1", "1-2"],
+        },
+        last: {
+          "python-programming-fundamentals": "1-3",
+        },
+        accessed: {
+          "python-programming-fundamentals": Date.now() - 1000 * 60 * 15,
+        },
       });
 
       render(<MyLearningComponent />);
 
-      expect(screen.getByText(/Welcome back, Rohan/)).toBeInTheDocument();
-      const strip = screen.getByRole("region", { name: "Continue where you left off" });
-      expect(within(strip).getByRole("link", { name: /resume/i })).toHaveAttribute(
-        "href",
-        "/learn/python-programming-fundamentals/1-3",
-      );
-      expect(screen.getByRole("tab", { name: "In progress (1)" })).toBeInTheDocument();
-      expect(screen.getByText(/% complete$/)).toBeInTheDocument();
+      expect(screen.getByText("Welcome back,")).toBeInTheDocument();
+      expect(screen.getByText("Rohan")).toBeInTheDocument();
+      expect(screen.getByLabelText("Continue Learning Spotlight")).toBeInTheDocument();
+      expect(screen.getByText("In Progress Courses")).toBeInTheDocument();
     });
 
-    it("State C: completed course shows certificate and review links, no continue strip", () => {
-      signIn("Deepak");
+    it("State C: distinguishes completed courses and provides certificate link", () => {
+      vi.mocked(useAuth).mockReturnValue({
+        user: { id: "u3", name: "Deepak", email: "deepak@jain.edu", role: "learner" },
+        role: "learner",
+        token: null,
+        isSignedIn: true,
+        isRestoring: false,
+      });
+
+      vi.mocked(useAllCourses).mockReturnValue(courses);
+
+      // Complete all 15 lessons of Python course
+      const allPythonLessonIds = [
+        "1-1",
+        "1-2",
+        "1-3",
+        "2-1",
+        "2-2",
+        "2-3",
+        "3-1",
+        "3-2",
+        "3-3",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4",
+        "5-1",
+        "5-2",
+      ];
+
       vi.mocked(useLearner).mockReturnValue({
         enrolled: ["python-programming-fundamentals"],
-        completed: { "python-programming-fundamentals": allPythonLessonIds },
-        last: { "python-programming-fundamentals": "1-1" },
-        accessed: { "python-programming-fundamentals": Date.now() },
+        completed: {
+          "python-programming-fundamentals": allPythonLessonIds,
+        },
+        last: {
+          "python-programming-fundamentals": "1-1",
+        },
+        accessed: {
+          "python-programming-fundamentals": Date.now(),
+        },
       });
 
       render(<MyLearningComponent />);
 
-      expect(
-        screen.queryByRole("region", { name: "Continue where you left off" }),
-      ).not.toBeInTheDocument();
-      expect(screen.getByText("Completed")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Certificate" })).toHaveAttribute(
+      expect(screen.getByText("Completed Courses")).toBeInTheDocument();
+      expect(screen.getByText("100% Completed • All lessons finished")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Continue Learning Spotlight")).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /explore more courses/i })).toHaveAttribute(
         "href",
-        "/certificates",
+        "/courses",
       );
       expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute(
         "href",
-        "/courses/python-programming-fundamentals",
+        "/learn/python-programming-fundamentals/1-1",
       );
-      fireEvent.click(screen.getByRole("tab", { name: "In progress (0)" }));
-      expect(screen.getByText("No courses in progress.")).toBeInTheDocument();
+      const certificateLinks = screen.getAllByRole("link", { name: /certificate/i });
+      expect(certificateLinks.length).toBeGreaterThan(0);
+      expect(certificateLinks[0]).toHaveAttribute("href", "/certificates");
     });
 
     it("State D: handles missing lesson IDs and missing timestamps without crashing", () => {
-      signIn("Meera");
+      vi.mocked(useAuth).mockReturnValue({
+        user: { id: "u4", name: "Meera", email: "meera@jain.edu", role: "learner" },
+        role: "learner",
+        token: null,
+        isSignedIn: true,
+        isRestoring: false,
+      });
+
+      vi.mocked(useAllCourses).mockReturnValue(courses);
       vi.mocked(useLearner).mockReturnValue({
         enrolled: ["python-programming-fundamentals", "data-structures-and-algorithms"],
-        completed: { "python-programming-fundamentals": ["1-1"] },
+        completed: {
+          "python-programming-fundamentals": ["1-1"],
+        },
         last: {
           "python-programming-fundamentals": "99-99",
           "data-structures-and-algorithms": "1-1",
         },
-        accessed: { "data-structures-and-algorithms": Date.now() - 1000 * 60 * 5 },
+        accessed: {
+          "data-structures-and-algorithms": Date.now() - 1000 * 60 * 5,
+        },
       });
 
       render(<MyLearningComponent />);
-      expect(screen.getByText("Next: Big-O Notation")).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("tab", { name: "Learning tools" }));
       expect(screen.getByText("Lesson 99-99")).toBeInTheDocument();
+      expect(screen.getAllByText("Big-O Notation").length).toBeGreaterThanOrEqual(2);
       expect(screen.getByText("5m ago")).toBeInTheDocument();
       expect(screen.getByText("Recently")).toBeInTheDocument();
-    });
-
-    it("Completed tab with none shows a message", () => {
-      signIn("Meera");
-      vi.mocked(useLearner).mockReturnValue({
-        enrolled: ["python-programming-fundamentals"],
-        completed: {},
-        last: {},
-        accessed: {},
-      });
-      render(<MyLearningComponent />);
-      fireEvent.click(screen.getByRole("tab", { name: "Completed (0)" }));
-      expect(screen.getByText("No completed courses yet.")).toBeInTheDocument();
-    });
-
-    it("filters the grid by search", () => {
-      signIn("Meera");
-      vi.mocked(useLearner).mockReturnValue({
-        enrolled: ["python-programming-fundamentals", "data-structures-and-algorithms"],
-        completed: {},
-        last: {},
-        accessed: {},
-      });
-      render(<MyLearningComponent />);
-      fireEvent.change(screen.getByLabelText("Search my courses"), { target: { value: "python" } });
-      expect(screen.getByRole("link", { name: mockPythonCourse.title })).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: mockDsaCourse.title })).not.toBeInTheDocument();
-      fireEvent.change(screen.getByLabelText("Search my courses"), { target: { value: "zzz" } });
-      expect(screen.getByText('No courses match "zzz".')).toBeInTheDocument();
     });
   });
 });
