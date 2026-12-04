@@ -44,8 +44,8 @@ function Group({
 }) {
   return (
     <fieldset className="border-b border-border py-5 first:pt-0">
-      <legend className="mb-3 text-sm font-bold text-foreground">{title}</legend>
-      <div className="space-y-2.5">
+      <legend className="float-left mb-3 w-full text-sm font-bold text-foreground">{title}</legend>
+      <div className="clear-left space-y-2.5">
         {options.map((o) => (
           <label key={o.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-foreground/85">
             <input
@@ -180,7 +180,7 @@ function Catalog() {
   return (
     <div>
       <section className="border-b border-border bg-card">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Explore Courses</h1>
           <p className="mt-2 text-muted-foreground">Find the right course to build your next skill.</p>
 
@@ -202,10 +202,10 @@ function Catalog() {
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[260px_1fr]">
+      <div className="mx-auto grid max-w-7xl items-start gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[260px_1fr]">
         <aside
           id="filters"
-          className={`${showFilters ? "block" : "hidden"} h-fit rounded-xl border border-border bg-card p-5 lg:block`}
+          className={`${showFilters ? "block" : "hidden"} h-fit rounded-xl border border-border bg-card p-5 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto`}
         >
           <div className="mb-5 flex items-center justify-between">
             <p className="font-bold">Filters</p>

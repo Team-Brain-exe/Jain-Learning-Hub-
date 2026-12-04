@@ -70,7 +70,10 @@ export function SiteHeader() {
   const notes = usePlatform().notifications.filter((n) => n.userId === user?.id);
   const unread = notes.filter((n) => !n.read).length;
   const extra = user ? roleLinks[user.role] : [];
-  const onHome = useLocation({ select: (l) => l.pathname }) === "/";
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const onHome = pathname === "/";
+  // The homepage hero and the catalogue have their own large search, so the header skips it there.
+  const showSearch = !onHome && pathname !== "/courses";
   const allCourses = useAllCourses();
   const countIn = (name: string) => allCourses.filter((c) => c.category === name).length;
   const [scrolled, setScrolled] = useState(false);
@@ -133,8 +136,7 @@ export function SiteHeader() {
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
-        {/* the homepage hero has its own large search, so the header skips it there */}
-        {!onHome && <div className="mx-2 hidden max-w-md flex-1 lg:block"><SearchBox /></div>}
+        {showSearch && <div className="mx-2 hidden max-w-md flex-1 lg:block"><SearchBox /></div>}
         {onHome && (
           <Link to="/" hash="paths" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
             Paths
@@ -142,7 +144,7 @@ export function SiteHeader() {
         )}
         <div className={`flex items-center gap-1 ${onHome ? "" : "ml-auto"}`}>
           <Link to="/my-learning" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
-          {!onHome && <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>}
+          {showSearch && <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>}
           <div className="flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
           <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden h-9 w-9 hover:bg-card sm:grid`}><CircleHelp className="h-[18px] w-[18px]" /></Link>
           <Popover>
