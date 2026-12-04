@@ -1,4 +1,4 @@
-import python from "@/assets/course-python.jpg";
+﻿import python from "@/assets/course-python.jpg";
 import dsa from "@/assets/course-dsa.jpg";
 import mern from "@/assets/course-mern.jpg";
 import ml from "@/assets/course-ml.jpg";
@@ -26,6 +26,7 @@ export interface Course {
   title: string;
   category: string;
   level: Level;
+  /** Zero represents a self-paced course without a fixed duration. */
   weeks: number;
   type: CourseType;
   instructor: { name: string; role: string };
@@ -208,7 +209,7 @@ export const courses: Course[] = [
 export const getCourse = (slug: string) => courses.find((c) => c.slug === slug);
 
 export const durationBuckets = [
-  { id: "short", label: "Under 5 weeks", test: (w: number) => w < 5 },
+  { id: "short", label: "Under 5 weeks", test: (w: number) => w > 0 && w < 5 },
   { id: "medium", label: "5–8 weeks", test: (w: number) => w >= 5 && w <= 8 },
   { id: "long", label: "Over 8 weeks", test: (w: number) => w > 8 },
 ] as const;

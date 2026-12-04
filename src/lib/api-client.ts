@@ -1,3 +1,4 @@
+
 const API_BASE_URL = (
   import.meta.env["VITE_API_URL"] || "http://localhost:8000"
 ).replace(/\/+$/, "");
@@ -131,6 +132,77 @@ export interface BackendQuizAttempt {
   attempted_at: string;
 }
 
+// ----------------- CREATOR COURSE UPDATE TYPES -----------------
+
+export interface BackendLessonUpdate {
+  title: string;
+  content?: string | null;
+  duration_minutes: number;
+  order_index: number;
+  media_asset_id?: string | null;
+}
+
+export interface BackendModuleUpdate {
+  title: string;
+  description?: string | null;
+  order_index: number;
+  lessons: BackendLessonUpdate[];
+}
+
+export interface BackendCourseUpdateRequest {
+  title?: string;
+  description?: string;
+  category?: string;
+  level?: string;
+  thumbnail_url?: string;
+  modules?: BackendModuleUpdate[];
+}
+
+// ----------------- COURSE RESUBMISSION TYPES -----------------
+
+export interface CourseResubmissionPayload {
+  faculty_email?: string;
+  student_message?: string;
+}
+
+export interface CourseResubmissionResponse {
+  course_id: string;
+  status: string;
+  ai_job_id: string;
+  message: string;
+}
+
+// ----------------- QUIZ MANAGEMENT TYPES -----------------
+
+export interface BackendQuizManageQuestion {
+  question_text: string;
+  options: string[];
+  correct_option_index: number;
+  order_index: number;
+}
+
+export interface BackendQuizManageRequest {
+  title: string;
+  passing_score_percentage: number;
+  questions: BackendQuizManageQuestion[];
+}
+
+export interface BackendQuizManageResponse {
+  id: string;
+  course_id: string;
+  title: string;
+  passing_score_percentage: number;
+  questions: {
+    id: string;
+    question_text: string;
+    options: string[];
+    correct_option_index: number;
+    order_index: number;
+  }[];
+}
+
+// ----------------- API ERROR -----------------
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -153,6 +225,7 @@ export async function apiRequest<T>(
   }
 
   const effectiveToken = token !== undefined ? token : getStoredToken();
+
   if (effectiveToken) {
     headers.set("Authorization", `Bearer ${effectiveToken}`);
   }
@@ -170,7 +243,10 @@ export async function apiRequest<T>(
 
       if (data && typeof data === "object" && "detail" in data) {
         const detail = data.detail;
-        if (typeof detail === "string") message = detail;
+
+        if (typeof detail === "string") {
+          message = detail;
+        }
       }
     } catch {
       // Use the default error message.
@@ -189,6 +265,8 @@ export async function apiRequest<T>(
 
   return (await response.json()) as T;
 }
+
+// ----------------- AUTH API METHODS -----------------
 
 export function loginWithPassword(email: string, password: string) {
   return apiRequest<LoginResponse>("/api/auth/login", {
@@ -213,15 +291,23 @@ export function logoutUser() {
 
 export function fetchCourses(category?: string) {
   const query = category ? `?category=${encodeURIComponent(category)}` : "";
-  return apiRequest<BackendCourse[]>(`/api/courses${query}`, { method: "GET" });
+
+  return apiRequest<BackendCourse[]>(`/api/courses${query}`, {
+    method: "GET",
+  });
 }
 
 export function fetchCourseById(id: string) {
-  return apiRequest<BackendCourse>(`/api/courses/${encodeURIComponent(id)}`, { method: "GET" });
+  return apiRequest<BackendCourse>(
+    `/api/courses/${encodeURIComponent(id)}`,
+    { method: "GET" },
+  );
 }
 
 export function fetchMyEnrollments() {
-  return apiRequest<BackendEnrollment[]>("/api/enrollments/me", { method: "GET" });
+  return apiRequest<BackendEnrollment[]>("/api/enrollments/me", {
+    method: "GET",
+  });
 }
 
 export function checkCourseEnrollment(courseId: string) {
@@ -269,12 +355,66 @@ export function fetchQuizAttempts(quizId: string) {
   );
 }
 
-export function submitQuizAttempt(quizId: string, answers: Record<string, number>) {
+export function submitQuizAttempt(
+  quizId: string,
+  answers: Record<string, number>,
+) {
   return apiRequest<BackendQuizAttempt>(
     `/api/quizzes/${encodeURIComponent(quizId)}/attempts`,
     {
       method: "POST",
       body: JSON.stringify({ answers }),
+    },
+  );
+}
+
+// ----------------- CREATOR COURSE API METHODS -----------------
+
+// Fetch all courses belonging to the authenticated student.
+export function fetchMyCreatedCourses() {
+  return apiRequest<BackendCourse[]>("/api/courses/me", {
+    method: "GET",
+  });
+}
+
+// Update an existing course owned by the authenticated student.
+export function updateBackendCourse(
+  courseId: string,
+  payload: BackendCourseUpdateRequest,
+) {
+  return apiRequest<BackendCourse>(
+    `/api/courses/${encodeURIComponent(courseId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+// Resubmit a revised or rejected course for faculty review.
+export function resubmitBackendCourse(
+  courseId: string,
+  payload?: CourseResubmissionPayload,
+) {
+  return apiRequest<CourseResubmissionResponse>(
+    `/api/courses/${encodeURIComponent(courseId)}/resubmit`,
+    {
+      method: "POST",
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+    },
+  );
+}
+
+// Create or replace the persisted quiz for a course.
+export function saveBackendCourseQuiz(
+  courseId: string,
+  payload: BackendQuizManageRequest,
+) {
+  return apiRequest<BackendQuizManageResponse>(
+    `/api/courses/${encodeURIComponent(courseId)}/quiz`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
     },
   );
 }
@@ -337,14 +477,19 @@ export interface FacultyReviewDetail {
     id: string;
     course_id: string;
     status: string;
-    score?: number | null;
     summary?: string | null;
+    error_message?: string | null;
+    transcripts_json?: string | null;
+    total_segments?: number | null;
+    total_claims?: number | null;
     findings?: {
       id: string;
       severity: string;
-      category: string;
-      message: string;
-      suggestion?: string | null;
+      finding_type: string;
+      claim: string;
+      explanation: string;
+      source_location?: string | null;
+      suggested_correction?: string | null;
     }[];
   } | null;
 }
@@ -357,7 +502,9 @@ export interface FacultyPublicationDecisionPayload {
 // ----------------- PHASE 3 API METHODS -----------------
 
 export function fetchFacultyDirectory() {
-  return apiRequest<FacultyDirectoryItem[]>("/api/faculty/directory", { method: "GET" });
+  return apiRequest<FacultyDirectoryItem[]>("/api/faculty/directory", {
+    method: "GET",
+  });
 }
 
 export function createUploadPermission(payload: UploadPermissionRequest) {
@@ -368,11 +515,16 @@ export function createUploadPermission(payload: UploadPermissionRequest) {
 }
 
 export function fetchMyUploadPermissions() {
-  return apiRequest<UploadPermissionResponse[]>("/api/upload-permissions/me", { method: "GET" });
+  return apiRequest<UploadPermissionResponse[]>("/api/upload-permissions/me", {
+    method: "GET",
+  });
 }
 
 export function fetchFacultyAssignedPermissions() {
-  return apiRequest<UploadPermissionResponse[]>("/api/faculty/upload-permissions", { method: "GET" });
+  return apiRequest<UploadPermissionResponse[]>(
+    "/api/faculty/upload-permissions",
+    { method: "GET" },
+  );
 }
 
 export function fetchFacultyPermissionDetail(id: string) {
@@ -382,7 +534,10 @@ export function fetchFacultyPermissionDetail(id: string) {
   );
 }
 
-export function submitFacultyPermissionDecision(id: string, payload: FacultyDecisionPayload) {
+export function submitFacultyPermissionDecision(
+  id: string,
+  payload: FacultyDecisionPayload,
+) {
   return apiRequest<UploadPermissionResponse>(
     `/api/faculty/upload-permissions/${encodeURIComponent(id)}/decision`,
     {
@@ -392,15 +547,29 @@ export function submitFacultyPermissionDecision(id: string, payload: FacultyDeci
   );
 }
 
-export function submitCourseForReview(courseId: string) {
+export interface CourseSubmissionPayload {
+  faculty_name?: string;
+  faculty_email: string;
+  student_message?: string;
+}
+
+export function submitCourseForReview(
+  courseId: string,
+  payload?: CourseSubmissionPayload,
+) {
   return apiRequest<CourseSubmissionResponse>(
     `/api/courses/${encodeURIComponent(courseId)}/submit`,
-    { method: "POST" },
+    {
+      method: "POST",
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+    },
   );
 }
 
 export function fetchFacultyCourseReviews() {
-  return apiRequest<BackendCourse[]>("/api/courses/faculty/reviews", { method: "GET" });
+  return apiRequest<BackendCourse[]>("/api/courses/faculty/reviews", {
+    method: "GET",
+  });
 }
 
 export function fetchFacultyCourseReviewDetail(courseId: string) {
@@ -469,7 +638,9 @@ export interface CertificatePublicVerification {
 // ----------------- PHASE 4 API METHODS -----------------
 
 export function fetchMyCertificates() {
-  return apiRequest<BackendCertificate[]>("/api/certificates/me", { method: "GET" });
+  return apiRequest<BackendCertificate[]>("/api/certificates/me", {
+    method: "GET",
+  });
 }
 
 export function fetchCertificateEligibility(courseId: string) {
@@ -491,4 +662,142 @@ export function verifyCertificateByCode(certificateCode: string) {
     `/api/certificates/verify/${encodeURIComponent(certificateCode)}`,
     { method: "GET" },
   );
+}
+
+// ----------------- COURSE CREATION TYPES -----------------
+
+export interface BackendLessonCreate {
+  title: string;
+  content?: string;
+  duration_minutes: number;
+  order_index: number;
+  media_asset_id?: string;
+}
+
+export interface BackendModuleCreate {
+  title: string;
+  description?: string;
+  order_index: number;
+  lessons: BackendLessonCreate[];
+}
+
+export interface BackendCourseCreate {
+  permission_id: string;
+  title: string;
+  description?: string;
+  category: string;
+  level: string;
+  thumbnail_url?: string;
+  modules: BackendModuleCreate[];
+}
+
+export function createBackendCourse(payload: BackendCourseCreate) {
+  return apiRequest<BackendCourse>("/api/courses", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+// ----------------- VIDEO UPLOAD TYPES & METHODS -----------------
+
+export interface VideoUploadSession {
+  asset_id: string;
+  upload_url: string;
+  storage_key: string;
+  upload_status: string;
+  expires_in_seconds: number;
+}
+
+export interface BackendMediaAsset {
+  id: string;
+  course_id: string | null;
+  uploader_id: string;
+  permission_id: string;
+  file_name: string;
+  file_type: string;
+  mime_type: string;
+  file_size_bytes: number;
+  storage_key: string;
+  signed_url: string | null;
+  upload_status: string;
+}
+
+export async function uploadCourseVideo(
+  file: File,
+  permissionId: string,
+  courseId?: string,
+): Promise<BackendMediaAsset> {
+  const allowedTypes = [
+    "video/mp4",
+    "video/webm",
+    "video/quicktime",
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Select an MP4, WebM or MOV video.");
+  }
+
+  if (file.size === 0) {
+    throw new Error("The selected video is empty.");
+  }
+
+  if (file.size > 250 * 1024 * 1024) {
+    throw new Error("Video size must not exceed 250 MB.");
+  }
+
+  const session = await apiRequest<VideoUploadSession>(
+    "/api/uploads/request",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        permission_id: permissionId,
+        course_id: courseId,
+        file_name: file.name,
+        file_type: "video",
+        mime_type: file.type,
+        file_size_bytes: file.size,
+      }),
+    },
+  );
+
+  const uploadUrl = new URL(
+    session.upload_url,
+    API_BASE_URL + "/",
+  ).toString();
+
+  const uploadResponse = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": file.type,
+    },
+    body: file,
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error(
+      `Video upload failed (${uploadResponse.status}).`,
+    );
+  }
+
+  return apiRequest<BackendMediaAsset>(
+    "/api/uploads/finalize",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        permission_id: permissionId,
+        asset_id: session.asset_id,
+      }),
+    },
+  );
+}
+
+export function fetchMediaAsset(assetId: string) {
+  return apiRequest<BackendMediaAsset>(
+    `/api/uploads/${encodeURIComponent(assetId)}`,
+    { method: "GET" },
+  );
+}
+
+export function resolveMediaUrl(url: string) {
+  return new URL(url, API_BASE_URL + "/").toString();
 }
