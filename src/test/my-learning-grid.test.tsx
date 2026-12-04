@@ -1,6 +1,35 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import type React from "react";
 import { courses, type Course } from "@/data/courses";
 import { filterAndSortCourses } from "@/data/learning";
+import { MyCourseCard } from "@/components/learning/MyCourseCard";
+import { ResumeStrip } from "@/components/learning/ResumeStrip";
+
+vi.mock("@tanstack/react-router", async () => {
+  const actual = await vi.importActual<Record<string, unknown>>("@tanstack/react-router");
+  return {
+    ...actual,
+    Link: ({
+      to,
+      params,
+      children,
+      ...props
+    }: {
+      to: string;
+      params?: Record<string, string>;
+      children: React.ReactNode;
+    }) => {
+      let href = to;
+      Object.entries(params ?? {}).forEach(([k, v]) => (href = href.replace(`$${k}`, v)));
+      return (
+        <a href={href} {...props}>
+          {children}
+        </a>
+      );
+    },
+  };
+});
 
 const find = (slug: string) => courses.find((c) => c.slug === slug)!;
 const git = find("git-and-github-for-beginners");
@@ -41,5 +70,56 @@ describe("filterAndSortCourses", () => {
     const copy = [...items];
     filterAndSortCourses(items, { query: "", sort: "progress", accessed: {} });
     expect(items).toEqual(copy);
+  });
+});
+
+describe("MyCourseCard", () => {
+  it("offers to start a course that has not been opened", () => {
+    render(<MyCourseCard course={git} percent={0} resumeLessonId="1-1" started={false} />);
+    expect(screen.getByRole("link", { name: /start course/i })).toHaveAttribute(
+      "href",
+      `/learn/${git.slug}/1-1`,
+    );
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("shows progress for a course in progress", () => {
+    render(<MyCourseCard course={git} percent={40} resumeLessonId="2-1" started />);
+    expect(screen.getByText("40% complete")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+    expect(screen.getByRole("link", { name: git.title })).toHaveAttribute(
+      "href",
+      `/courses/${git.slug}`,
+    );
+    expect(screen.getByRole("link", { name: `Resume ${git.title}` })).toHaveAttribute(
+      "href",
+      `/learn/${git.slug}/2-1`,
+    );
+  });
+
+  it("shows completion with certificate and review links", () => {
+    render(<MyCourseCard course={git} percent={100} resumeLessonId="1-1" started />);
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Certificate" })).toHaveAttribute(
+      "href",
+      "/certificates",
+    );
+    expect(screen.getByRole("link", { name: "Review" })).toHaveAttribute(
+      "href",
+      `/courses/${git.slug}`,
+    );
+    expect(screen.queryByText(/% complete/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ResumeStrip", () => {
+  it("links to the next lesson", () => {
+    render(<ResumeStrip course={git} lessonId="2-1" lessonTitle="Commits" percent={20} />);
+    expect(screen.getByRole("region", { name: "Continue where you left off" })).toBeInTheDocument();
+    expect(screen.getByText("Next: Commits")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /resume/i })).toHaveAttribute(
+      "href",
+      `/learn/${git.slug}/2-1`,
+    );
   });
 });
