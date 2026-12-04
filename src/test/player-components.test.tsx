@@ -133,3 +133,36 @@ describe("CourseContent", () => {
     );
   });
 });
+
+describe("CourseContent defaults", () => {
+  it("opens every section for a short course", () => {
+    const short = courses.find((c) => flattenLessons(c).length <= 12)!;
+    const ls = flattenLessons(short);
+    render(
+      <CourseContent
+        course={short}
+        lessons={ls}
+        currentId={ls[0]!.id}
+        completed={[]}
+        hasQuiz={false}
+      />,
+    );
+    const headers = screen.getAllByRole("button", { expanded: true });
+    expect(headers).toHaveLength(short.modules.length);
+  });
+
+  it("opens only the current section for a long course", () => {
+    const long = courses.find((c) => flattenLessons(c).length > 12)!;
+    const ls = flattenLessons(long);
+    render(
+      <CourseContent
+        course={long}
+        lessons={ls}
+        currentId={ls[0]!.id}
+        completed={[]}
+        hasQuiz={false}
+      />,
+    );
+    expect(screen.getAllByRole("button", { expanded: true })).toHaveLength(1);
+  });
+});
