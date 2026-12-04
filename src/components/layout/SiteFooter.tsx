@@ -44,7 +44,7 @@ export function SiteFooter() {
         />
         <div className="relative mx-auto max-w-7xl px-6 sm:px-10">
           {/* closing call to action */}
-          <div className="flex flex-col gap-8 border-b border-white/10 py-12 lg:flex-row lg:items-end lg:justify-between lg:py-14">
+          <div className="flex flex-col gap-8 pb-4 pt-12 lg:flex-row lg:items-end lg:justify-between lg:py-14">
             <div className="max-w-2xl">
               <div aria-hidden className="mb-6 flex gap-1.5">
                 {STRIPE.map((c) => (
@@ -75,7 +75,7 @@ export function SiteFooter() {
           </div>
 
           {/* brand + link groups */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-[1.4fr_repeat(4,1fr)] lg:gap-8">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 pb-8 pt-12 lg:grid-cols-[1.4fr_repeat(4,1fr)] lg:gap-8">
             <div className="col-span-2 lg:col-span-1">
               <Link
                 to="/"
@@ -175,7 +175,7 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="relative border-t border-white/10">
+        <div className="relative">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 px-6 py-5 text-xs text-white/50 sm:px-10">
             <p>© {year} JAIN FET Learning Hub. All rights reserved.</p>
             <p>
