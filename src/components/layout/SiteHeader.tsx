@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Bell, CalendarDays, ChevronDown, CircleHelp, Menu, Search, User } from "lucide-react";
+import { ArrowRight, Bell, CalendarDays, ChevronDown, CircleHelp, GraduationCap, Menu, Search, User } from "lucide-react";
 import { useAuth, signOut } from "@/hooks/use-auth";
 import { markAllRead, useAllCourses, usePlatform } from "@/data/platform";
 import { useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { categories } from "@/data/courses";
 import { CategoryIcon } from "@/components/courses/CategoryIcon";
 import { JgiLogo } from "./Brand";
+import { pageChrome } from "@/lib/page-chrome";
 
 export function SearchBox({ size = "md", initial = "" }: { size?: "md" | "lg"; initial?: string }) {
   const [q, setQ] = useState(initial);
@@ -71,9 +72,9 @@ export function SiteHeader() {
   const unread = notes.filter((n) => !n.read).length;
   const extra = user ? roleLinks[user.role] : [];
   const pathname = useLocation({ select: (l) => l.pathname });
-  const onHome = pathname === "/";
-  // The homepage hero and the catalogue have their own large search, so the header skips it there.
-  const showSearch = !onHome && pathname !== "/courses";
+  // Per-page header: search where it helps, a workspace label in Creator Studio / Faculty review / Admin.
+  const chrome = pageChrome(pathname);
+  const showSearch = chrome.search;
   const allCourses = useAllCourses();
   const countIn = (name: string) => allCourses.filter((c) => c.category === name).length;
   const [scrolled, setScrolled] = useState(false);
@@ -87,7 +88,7 @@ export function SiteHeader() {
   return (
     <header className={`sticky top-0 z-40 px-2 pt-2 transition-colors sm:px-4 sm:pt-3 ${scrolled ? "bg-linear-to-b from-background from-60% to-transparent" : ""}`}>
       <div
-        className={`mx-auto flex h-14 items-center gap-1.5 rounded-full border bg-card pl-1.5 pr-1.5 ${onHome ? "w-fit max-w-full" : "max-w-7xl"} transition-[box-shadow,border-color] duration-300 sm:h-16 sm:gap-3 sm:pl-2 ${
+        className={`mx-auto flex h-14 items-center gap-1.5 rounded-full border bg-card pl-1.5 pr-1.5 w-fit max-w-full transition-[box-shadow,border-color] duration-300 sm:h-16 sm:gap-3 sm:pl-2 ${
           scrolled
             ? "border-border shadow-[0_10px_30px_oklch(0.3_0.05_258/0.14)]"
             : "border-border/70 shadow-[0_2px_10px_oklch(0.3_0.05_258/0.06)]"
@@ -133,16 +134,18 @@ export function SiteHeader() {
                   <CalendarDays className="h-4 w-4" /> Plan your term
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/become-a-creator" className="cursor-pointer gap-2 rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 focus:bg-accent">
+                  <GraduationCap className="h-4 w-4" /> Teach here
+                </Link>
+              </DropdownMenuItem>
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
-        {showSearch && <div className="mx-2 hidden max-w-md flex-1 lg:block"><SearchBox /></div>}
-        {onHome && (
           <Link to="/" hash="paths" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
             Paths
           </Link>
-        )}
-        <div className={`flex items-center gap-1 ${onHome ? "" : "ml-auto"}`}>
+        <div className="flex items-center gap-1">
           <Link to="/my-learning" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
           {showSearch && <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>}
           <div className="flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
@@ -166,15 +169,16 @@ export function SiteHeader() {
             </PopoverContent>
           </Popover>
           </div>
-          {onHome && (
+          {showSearch && (
             <>
               <span aria-hidden className="mx-1 hidden h-6 w-px bg-border lg:block" />
-              <Link
-                to="/become-a-creator"
-                className="hidden h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:inline-flex"
-              >
-                Teach here
-              </Link>
+              <div className="hidden w-60 lg:block xl:w-72"><SearchBox /></div>
+            </>
+          )}
+          {chrome.context && (
+            <>
+              <span aria-hidden className="mx-1 hidden h-6 w-px bg-border sm:block" />
+              <span className="hidden h-10 items-center rounded-full bg-secondary px-4 text-sm font-semibold text-navy sm:inline-flex">{chrome.context}</span>
             </>
           )}
           <DropdownMenu>

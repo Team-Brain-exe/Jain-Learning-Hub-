@@ -46,4 +46,18 @@ describe("SiteHeader search", () => {
     expect(headerSearch()).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Search" })).not.toBeInTheDocument();
   });
+
+  it("labels workspaces instead of showing search", () => {
+    pathname = "/creator";
+    render(<SiteHeader />);
+    expect(screen.getByText("Creator Studio")).toBeInTheDocument();
+    expect(headerSearch()).not.toBeInTheDocument();
+  });
+
+  it("shows search on the homepage in place of Teach here", () => {
+    pathname = "/";
+    render(<SiteHeader />);
+    expect(headerSearch()).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Teach here" })).not.toBeInTheDocument();
+  });
 });
