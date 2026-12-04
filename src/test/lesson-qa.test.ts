@@ -12,7 +12,12 @@ beforeEach(() => {
 describe("Q&A store", () => {
   it("asks a question and persists it", () => {
     const t = askQuestion("git", "1-1", "Ananya", "  What is HEAD?  ", " details ");
-    expect(t).toMatchObject({ title: "What is HEAD?", body: "details", author: "Ananya", replies: [] });
+    expect(t).toMatchObject({
+      title: "What is HEAD?",
+      body: "details",
+      author: "Ananya",
+      replies: [],
+    });
     expect(JSON.parse(localStorage.getItem(KEY)!)).toHaveLength(1);
   });
 
@@ -27,7 +32,7 @@ describe("Q&A store", () => {
     addReply(t.id, "B", "   ");
     addReply("nope", "B", "lost");
     const { result } = renderHook(() => useLessonQa("git", "1-1"));
-    expect(result.current[0].replies.map((r) => r.text)).toEqual(["answer"]);
+    expect(result.current[0]!.replies.map((r) => r.text)).toEqual(["answer"]);
   });
 
   it("filters by course and lesson, newest first", () => {
@@ -41,7 +46,9 @@ describe("Q&A store", () => {
 
   it("re-renders subscribers on new questions", () => {
     const { result } = renderHook(() => useLessonQa("git", "1-1"));
-    act(() => { askQuestion("git", "1-1", "A", "live", ""); });
+    act(() => {
+      askQuestion("git", "1-1", "A", "live", "");
+    });
     expect(result.current).toHaveLength(1);
   });
 

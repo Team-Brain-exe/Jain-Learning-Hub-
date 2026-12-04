@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 
-const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const when = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -16,14 +17,25 @@ const initials = (name: string) =>
 
 function Avatar({ name }: { name: string }) {
   return (
-    <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-xs font-bold text-navy-foreground">
+    <span
+      aria-hidden
+      className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-xs font-bold text-navy-foreground"
+    >
       {initials(name)}
     </span>
   );
 }
 
 /** Lesson questions and replies. Demo only: stored on this device until a backend exists. */
-export function QaPanel({ courseSlug, lessonId, authorName }: { courseSlug: string; lessonId: string; authorName: string }) {
+export function QaPanel({
+  courseSlug,
+  lessonId,
+  authorName,
+}: {
+  courseSlug: string;
+  lessonId: string;
+  authorName: string;
+}) {
   const threads = useLessonQa(courseSlug, lessonId);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -45,8 +57,19 @@ export function QaPanel({ courseSlug, lessonId, authorName }: { courseSlug: stri
         }}
         className="space-y-3 rounded-lg border border-border p-4"
       >
-        <Input aria-label="Question" placeholder="Ask a question about this lesson" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Textarea aria-label="Details (optional)" placeholder="Add details (optional)" value={body} onChange={(e) => setBody(e.target.value)} rows={3} />
+        <Input
+          aria-label="Question"
+          placeholder="Ask a question about this lesson"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <Textarea
+          aria-label="Details (optional)"
+          placeholder="Add details (optional)"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          rows={3}
+        />
         <div className="flex justify-end">
           <Button type="submit" disabled={!title.trim()}>
             Post question
@@ -81,7 +104,11 @@ function Thread({ thread, authorName }: { thread: QaThread; authorName: string }
         <Avatar name={thread.author} />
         <div className="min-w-0 flex-1">
           <p className="break-words font-semibold">{thread.title}</p>
-          {thread.body && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground/85">{thread.body}</p>}
+          {thread.body && (
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground/85">
+              {thread.body}
+            </p>
+          )}
           <p className="mt-1 text-xs text-muted-foreground">
             {thread.author} · {when(thread.created)}
           </p>
@@ -117,7 +144,12 @@ function Thread({ thread, authorName }: { thread: QaThread; authorName: string }
             }}
             className="flex gap-2"
           >
-            <Input aria-label="Reply" placeholder="Write a reply" value={reply} onChange={(e) => setReply(e.target.value)} />
+            <Input
+              aria-label="Reply"
+              placeholder="Write a reply"
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+            />
             <Button type="submit" disabled={!reply.trim()}>
               Post reply
             </Button>

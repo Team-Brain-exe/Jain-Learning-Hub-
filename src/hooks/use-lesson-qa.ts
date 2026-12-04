@@ -60,7 +60,13 @@ export function _resetQaStore() {
   cache = null;
 }
 
-export function askQuestion(course: string, lesson: string, author: string, title: string, body: string): QaThread | null {
+export function askQuestion(
+  course: string,
+  lesson: string,
+  author: string,
+  title: string,
+  body: string,
+): QaThread | null {
   const t = title.trim();
   if (!t) return null;
   const thread: QaThread = {
@@ -81,12 +87,20 @@ export function addReply(threadId: string, author: string, text: string) {
   const clean = text.trim();
   const all = read();
   if (!clean || !all.some((t) => t.id === threadId)) return;
-  const reply: QaReply = { id: crypto.randomUUID(), author, text: clean, created: new Date().toISOString() };
+  const reply: QaReply = {
+    id: crypto.randomUUID(),
+    author,
+    text: clean,
+    created: new Date().toISOString(),
+  };
   write(all.map((t) => (t.id === threadId ? { ...t, replies: [...t.replies, reply] } : t)));
 }
 
 /** Questions for one lesson, newest first. */
 export function useLessonQa(course: string, lesson: string): QaThread[] {
   const all = useSyncExternalStore(subscribe, read, () => EMPTY);
-  return useMemo(() => all.filter((t) => t.course === course && t.lesson === lesson).reverse(), [all, course, lesson]);
+  return useMemo(
+    () => all.filter((t) => t.course === course && t.lesson === lesson).reverse(),
+    [all, course, lesson],
+  );
 }

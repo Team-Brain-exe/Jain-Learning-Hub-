@@ -33,7 +33,12 @@ export function CourseContent({
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
         <h2 className="text-base font-bold">Course content</h2>
         {onClose && (
-          <button type="button" onClick={onClose} aria-label="Close course content" className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close course content"
+            className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted"
+          >
             <X className="h-4 w-4" />
           </button>
         )}
@@ -61,7 +66,9 @@ export function CourseContent({
                     {mDone}/{mLessons.length} · {mMinutes} min
                   </span>
                 </span>
-                <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 transition ${isOpen ? "rotate-180" : ""}`} />
+                <ChevronDown
+                  className={`mt-0.5 h-4 w-4 shrink-0 transition ${isOpen ? "rotate-180" : ""}`}
+                />
               </button>
 
               {isOpen && (

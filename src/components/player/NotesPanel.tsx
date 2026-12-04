@@ -27,10 +27,19 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const TS_ERROR = "Use m:ss, e.g. 4:30";
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /** Personal notes for the current lesson (or the whole course), saved on this device. */
-export function NotesPanel({ course, lessons, lessonId }: { course: Course; lessons: FlatLesson[]; lessonId: string }) {
+export function NotesPanel({
+  course,
+  lessons,
+  lessonId,
+}: {
+  course: Course;
+  lessons: FlatLesson[];
+  lessonId: string;
+}) {
   const notes = useCourseNotes(course.slug);
   const [scope, setScope] = useState<"lesson" | "all">("lesson");
   const [text, setText] = useState("");
@@ -98,7 +107,9 @@ export function NotesPanel({ course, lessons, lessonId }: { course: Course; less
             Save note
           </Button>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">⌘/Ctrl + Enter to save · Notes are saved on this device.</p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          ⌘/Ctrl + Enter to save · Notes are saved on this device.
+        </p>
       </form>
 
       <div className="flex items-center gap-2" role="group" aria-label="Which notes to show">
@@ -118,12 +129,20 @@ export function NotesPanel({ course, lessons, lessonId }: { course: Course; less
       {shown.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
           <StickyNote className="h-8 w-8" />
-          <p className="text-sm">{scope === "lesson" ? "No notes for this lesson yet." : "No notes in this course yet."} Notes are saved on this device.</p>
+          <p className="text-sm">
+            {scope === "lesson" ? "No notes for this lesson yet." : "No notes in this course yet."}{" "}
+            Notes are saved on this device.
+          </p>
         </div>
       ) : (
         <ul className="space-y-3">
           {shown.map((n) => (
-            <NoteItem key={n.id} note={n} lesson={scope === "all" ? lessonById.get(n.lesson) : undefined} courseSlug={course.slug} />
+            <NoteItem
+              key={n.id}
+              note={n}
+              lesson={scope === "all" ? lessonById.get(n.lesson) : undefined}
+              courseSlug={course.slug}
+            />
           ))}
         </ul>
       )}
@@ -131,7 +150,15 @@ export function NotesPanel({ course, lessons, lessonId }: { course: Course; less
   );
 }
 
-function NoteItem({ note, lesson, courseSlug }: { note: LessonNote; lesson?: FlatLesson; courseSlug: string }) {
+function NoteItem({
+  note,
+  lesson,
+  courseSlug,
+}: {
+  note: LessonNote;
+  lesson?: FlatLesson | undefined;
+  courseSlug: string;
+}) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(note.text);
   const [ts, setTs] = useState(note.at !== undefined ? formatTimestamp(note.at) : "");
@@ -148,22 +175,37 @@ function NoteItem({ note, lesson, courseSlug }: { note: LessonNote; lesson?: Fla
     <li className="rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {note.at !== undefined && !editing && (
-          <span className="rounded-md bg-navy px-2 py-0.5 font-mono font-semibold text-navy-foreground">{formatTimestamp(note.at)}</span>
+          <span className="rounded-md bg-navy px-2 py-0.5 font-mono font-semibold text-navy-foreground">
+            {formatTimestamp(note.at)}
+          </span>
         )}
         {lesson && (
-          <Link to="/learn/$slug/$lessonId" params={{ slug: courseSlug, lessonId: lesson.id }} className="font-semibold text-primary hover:underline">
+          <Link
+            to="/learn/$slug/$lessonId"
+            params={{ slug: courseSlug, lessonId: lesson.id }}
+            className="font-semibold text-primary hover:underline"
+          >
             {lesson.index + 1}. {lesson.title}
           </Link>
         )}
         <span>{fmtDate(note.updated ?? note.created)}</span>
         {!editing && (
           <span className="ml-auto flex gap-1">
-            <button type="button" aria-label="Edit note" onClick={() => setEditing(true)} className="grid h-7 w-7 place-items-center rounded hover:bg-muted">
+            <button
+              type="button"
+              aria-label="Edit note"
+              onClick={() => setEditing(true)}
+              className="grid h-7 w-7 place-items-center rounded hover:bg-muted"
+            >
               <Pencil className="h-3.5 w-3.5" />
             </button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <button type="button" aria-label="Delete note" className="grid h-7 w-7 place-items-center rounded hover:bg-muted hover:text-destructive">
+                <button
+                  type="button"
+                  aria-label="Delete note"
+                  className="grid h-7 w-7 place-items-center rounded hover:bg-muted hover:text-destructive"
+                >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </AlertDialogTrigger>
@@ -184,7 +226,12 @@ function NoteItem({ note, lesson, courseSlug }: { note: LessonNote; lesson?: Fla
 
       {editing ? (
         <div className="mt-3 space-y-3">
-          <Textarea aria-label="Edit note text" value={text} onChange={(e) => setText(e.target.value)} rows={3} />
+          <Textarea
+            aria-label="Edit note text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+          />
           <div className="flex flex-wrap items-start gap-2">
             <div>
               <Input
@@ -211,7 +258,9 @@ function NoteItem({ note, lesson, courseSlug }: { note: LessonNote; lesson?: Fla
           </div>
         </div>
       ) : (
-        <p className="mt-2 whitespace-pre-wrap break-words text-sm text-foreground/90">{note.text}</p>
+        <p className="mt-2 whitespace-pre-wrap break-words text-sm text-foreground/90">
+          {note.text}
+        </p>
       )}
     </li>
   );

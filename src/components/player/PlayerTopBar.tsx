@@ -16,7 +16,7 @@ export function PlayerTopBar({
   percent: number;
   done: number;
   total: number;
-  onOpenContent?: () => void;
+  onOpenContent?: (() => void) | undefined;
 }) {
   return (
     <header className="sticky top-0 z-40 flex h-14 items-center gap-3 bg-navy px-3 text-navy-foreground sm:px-4">
@@ -36,7 +36,10 @@ export function PlayerTopBar({
         {course.title}
       </Link>
 
-      <div className="flex shrink-0 items-center gap-2" title={`${done} of ${total} lessons complete`}>
+      <div
+        className="flex shrink-0 items-center gap-2"
+        title={`${done} of ${total} lessons complete`}
+      >
         <ProgressRing percent={percent} />
         <span className="hidden text-xs text-navy-foreground/80 sm:inline">{`${done} of ${total}`}</span>
       </div>

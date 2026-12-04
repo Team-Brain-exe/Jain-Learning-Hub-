@@ -10,9 +10,9 @@ export interface LessonNote {
   lesson: string;
   text: string;
   /** Optional position in the video, in seconds. Typed by the learner. */
-  at?: number;
+  at?: number | undefined;
   created: string;
-  updated?: string;
+  updated?: string | undefined;
 }
 
 const EMPTY: LessonNote[] = [];
@@ -71,10 +71,22 @@ export function formatTimestamp(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-export function addNote(course: string, lesson: string, text: string, at?: number): LessonNote | null {
+export function addNote(
+  course: string,
+  lesson: string,
+  text: string,
+  at?: number,
+): LessonNote | null {
   const clean = text.trim();
   if (!clean) return null;
-  const note: LessonNote = { id: crypto.randomUUID(), course, lesson, text: clean, at, created: new Date().toISOString() };
+  const note: LessonNote = {
+    id: crypto.randomUUID(),
+    course,
+    lesson,
+    text: clean,
+    at,
+    created: new Date().toISOString(),
+  };
   write([...read(), note]);
   return note;
 }
@@ -82,7 +94,11 @@ export function addNote(course: string, lesson: string, text: string, at?: numbe
 export function updateNote(id: string, text: string, at?: number) {
   const clean = text.trim();
   if (!clean) return;
-  write(read().map((n) => (n.id === id ? { ...n, text: clean, at, updated: new Date().toISOString() } : n)));
+  write(
+    read().map((n) =>
+      n.id === id ? { ...n, text: clean, at, updated: new Date().toISOString() } : n,
+    ),
+  );
 }
 
 export function deleteNote(id: string) {

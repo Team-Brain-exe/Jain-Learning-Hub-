@@ -25,7 +25,9 @@ describe("parseTimestamp", () => {
     ["1:02:03", 3723],
   ])("%s → %d seconds", (input, secs) => expect(parseTimestamp(input)).toBe(secs));
 
-  it.each(["", "   "])("blank %j means no timestamp", (input) => expect(parseTimestamp(input)).toBeUndefined());
+  it.each(["", "   "])("blank %j means no timestamp", (input) =>
+    expect(parseTimestamp(input)).toBeUndefined(),
+  );
 
   it.each(["90", "1:5", "1:75", "abc", "1:02:75", "-1:00"])("rejects %j", (input) =>
     expect(parseTimestamp(input)).toBeNull(),
@@ -45,7 +47,12 @@ describe("notes store", () => {
     expect(n?.at).toBe(270);
     const saved = JSON.parse(localStorage.getItem(KEY)!);
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ course: "git", lesson: "1-1", text: "Remember git init", at: 270 });
+    expect(saved[0]).toMatchObject({
+      course: "git",
+      lesson: "1-1",
+      text: "Remember git init",
+      at: 270,
+    });
   });
 
   it("ignores whitespace-only text", () => {
@@ -58,7 +65,7 @@ describe("notes store", () => {
     updateNote(n.id, "edited", 5);
     const { result } = renderHook(() => useCourseNotes("git"));
     expect(result.current[0]).toMatchObject({ text: "edited", at: 5 });
-    expect(result.current[0].updated).toBeTruthy();
+    expect(result.current[0]!.updated).toBeTruthy();
     act(() => deleteNote(n.id));
     expect(result.current).toEqual([]);
   });
@@ -73,7 +80,9 @@ describe("notes store", () => {
 
   it("re-renders subscribers when a note is added", () => {
     const { result } = renderHook(() => useCourseNotes("git"));
-    act(() => { addNote("git", "1-1", "live"); });
+    act(() => {
+      addNote("git", "1-1", "live");
+    });
     expect(result.current).toHaveLength(1);
   });
 

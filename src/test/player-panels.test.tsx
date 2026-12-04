@@ -9,10 +9,23 @@ vi.mock("@tanstack/react-router", async () => {
   const actual = await vi.importActual<Record<string, unknown>>("@tanstack/react-router");
   return {
     ...actual,
-    Link: ({ to, params, children, ...props }: { to: string; params?: Record<string, string>; children: React.ReactNode }) => {
+    Link: ({
+      to,
+      params,
+      children,
+      ...props
+    }: {
+      to: string;
+      params?: Record<string, string>;
+      children: React.ReactNode;
+    }) => {
       let href = to;
       Object.entries(params ?? {}).forEach(([k, v]) => (href = href.replace(`$${k}`, v)));
-      return <a href={href} {...props}>{children}</a>;
+      return (
+        <a href={href} {...props}>
+          {children}
+        </a>
+      );
     },
   };
 });
@@ -20,9 +33,10 @@ vi.mock("@tanstack/react-router", async () => {
 import { NotesPanel } from "@/components/player/NotesPanel";
 import { QaPanel } from "@/components/player/QaPanel";
 
-const course = courses[0];
+const course = courses[0]!;
 const lessons = flattenLessons(course);
-const [l1, l2] = lessons;
+const l1 = lessons[0]!;
+const l2 = lessons[1]!;
 
 beforeEach(() => {
   localStorage.clear();
@@ -91,12 +105,16 @@ describe("NotesPanel", () => {
     expect(screen.queryByText("from lesson two")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "All lessons" }));
     expect(screen.getByText("from lesson two")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: new RegExp(l2.title) })).toHaveAttribute("href", `/learn/${course.slug}/${l2.id}`);
+    expect(screen.getByRole("link", { name: new RegExp(l2.title) })).toHaveAttribute(
+      "href",
+      `/learn/${course.slug}/${l2.id}`,
+    );
   });
 });
 
 describe("QaPanel", () => {
-  const setup = () => render(<QaPanel courseSlug={course.slug} lessonId={l1.id} authorName="Ananya" />);
+  const setup = () =>
+    render(<QaPanel courseSlug={course.slug} lessonId={l1.id} authorName="Ananya" />);
 
   it("labels itself as a device-only demo", () => {
     setup();

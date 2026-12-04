@@ -9,22 +9,37 @@ vi.mock("@tanstack/react-router", async () => {
   return {
     ...actual,
     useNavigate: () => navigate,
-    Link: ({ to, params, children, ...props }: { to: string; params?: Record<string, string>; children: React.ReactNode }) => {
+    Link: ({
+      to,
+      params,
+      children,
+      ...props
+    }: {
+      to: string;
+      params?: Record<string, string>;
+      children: React.ReactNode;
+    }) => {
       let href = to;
       Object.entries(params ?? {}).forEach(([k, v]) => (href = href.replace(`$${k}`, v)));
-      return <a href={href} {...props}>{children}</a>;
+      return (
+        <a href={href} {...props}>
+          {children}
+        </a>
+      );
     },
   };
 });
 
 const setLessonComplete = vi.fn();
-vi.mock("@/hooks/use-enrollment", () => ({ setLessonComplete: (...a: unknown[]) => setLessonComplete(...a) }));
+vi.mock("@/hooks/use-enrollment", () => ({
+  setLessonComplete: (...a: unknown[]) => setLessonComplete(...a),
+}));
 
 import { ProgressRing } from "@/components/player/ProgressRing";
 import { PlayerTopBar } from "@/components/player/PlayerTopBar";
 import { CourseContent } from "@/components/player/CourseContent";
 
-const course = courses[0];
+const course = courses[0]!;
 const lessons = flattenLessons(course);
 
 beforeEach(() => {
@@ -43,8 +58,14 @@ describe("PlayerTopBar", () => {
   it("shows progress and links", () => {
     render(<PlayerTopBar course={course} percent={30} done={3} total={10} />);
     expect(screen.getByText("3 of 10")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: course.title })).toHaveAttribute("href", `/courses/${course.slug}`);
-    expect(screen.getByRole("link", { name: /my learning/i })).toHaveAttribute("href", "/my-learning");
+    expect(screen.getByRole("link", { name: course.title })).toHaveAttribute(
+      "href",
+      `/courses/${course.slug}`,
+    );
+    expect(screen.getByRole("link", { name: /my learning/i })).toHaveAttribute(
+      "href",
+      "/my-learning",
+    );
     expect(screen.queryByRole("button", { name: /course content/i })).not.toBeInTheDocument();
   });
 
@@ -57,13 +78,24 @@ describe("PlayerTopBar", () => {
 });
 
 describe("CourseContent", () => {
-  const current = lessons[0];
+  const current = lessons[0]!;
   const setup = (completed: string[] = []) =>
-    render(<CourseContent course={course} lessons={lessons} currentId={current.id} completed={completed} hasQuiz />);
+    render(
+      <CourseContent
+        course={course}
+        lessons={lessons}
+        currentId={current.id}
+        completed={completed}
+        hasQuiz
+      />,
+    );
 
   it("marks the current lesson", () => {
     setup();
-    expect(screen.getByRole("link", { name: new RegExp(current.title) })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: new RegExp(current.title) })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("toggles completion from the checkbox without navigating", () => {
@@ -83,7 +115,7 @@ describe("CourseContent", () => {
 
   it("collapses a module", () => {
     setup();
-    const header = screen.getByRole("button", { name: new RegExp(course.modules[0].title) });
+    const header = screen.getByRole("button", { name: new RegExp(course.modules[0]!.title) });
     expect(header).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(header);
     expect(screen.queryByRole("link", { name: new RegExp(current.title) })).not.toBeInTheDocument();
@@ -91,8 +123,13 @@ describe("CourseContent", () => {
 
   it("shows module counts and the final assessment link", () => {
     setup([current.id]);
-    const header = screen.getByRole("button", { name: new RegExp(course.modules[0].title) });
-    expect(within(header).getByText(new RegExp(`1/${course.modules[0].lessons.length}`))).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /take final assessment/i })).toHaveAttribute("href", `/learn/${course.slug}/quiz`);
+    const header = screen.getByRole("button", { name: new RegExp(course.modules[0]!.title) });
+    expect(
+      within(header).getByText(new RegExp(`1/${course.modules[0]!.lessons.length}`)),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /take final assessment/i })).toHaveAttribute(
+      "href",
+      `/learn/${course.slug}/quiz`,
+    );
   });
 });
