@@ -20,9 +20,7 @@ const linkCls =
 function Column({ title, children }: { title: string; children: ReactNode }) {
   return (
     <nav aria-label={title}>
-      <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-white/45">
-        {title}
-      </p>
+      <p className="text-[13px] font-bold uppercase tracking-[0.12em] text-white">{title}</p>
       <ul className="mt-4 space-y-3">{children}</ul>
     </nav>
   );
