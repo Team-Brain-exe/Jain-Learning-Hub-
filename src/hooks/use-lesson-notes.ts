@@ -1,3 +1,4 @@
+import { localId } from "@/lib/local-id";
 import { useMemo, useSyncExternalStore } from "react";
 
 // Personal lesson notes, kept in this browser only (same pattern as use-enrollment.ts).
@@ -80,7 +81,7 @@ export function addNote(
   const clean = text.trim();
   if (!clean) return null;
   const note: LessonNote = {
-    id: crypto.randomUUID(),
+    id: localId(),
     course,
     lesson,
     text: clean,

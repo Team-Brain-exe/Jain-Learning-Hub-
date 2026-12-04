@@ -1,3 +1,4 @@
+import { localId } from "@/lib/local-id";
 import { useMemo, useSyncExternalStore } from "react";
 
 // Demo lesson Q&A, kept in this browser only until a backend exists.
@@ -70,7 +71,7 @@ export function askQuestion(
   const t = title.trim();
   if (!t) return null;
   const thread: QaThread = {
-    id: crypto.randomUUID(),
+    id: localId(),
     course,
     lesson,
     author,
@@ -88,7 +89,7 @@ export function addReply(threadId: string, author: string, text: string) {
   const all = read();
   if (!clean || !all.some((t) => t.id === threadId)) return;
   const reply: QaReply = {
-    id: crypto.randomUUID(),
+    id: localId(),
     author,
     text: clean,
     created: new Date().toISOString(),
