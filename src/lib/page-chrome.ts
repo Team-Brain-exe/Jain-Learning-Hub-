@@ -20,6 +20,9 @@ const BROWSING = [
   /^\/certificates\/[^/]+\/?$/,
 ];
 
+/** Pages that draw their own full-screen layout (the split sign-in page). */
+const FULL_SCREEN = [/^\/login\/?$/];
+
 const WORKSPACES: [RegExp, string][] = [
   [/^\/creator(\/|$)/, "Creator Studio"],
   [/^\/faculty(\/|$)/, "Faculty review"],
@@ -28,7 +31,8 @@ const WORKSPACES: [RegExp, string][] = [
 
 /** Which shared chrome a page gets, decided in one place for the header, footer and root layout. */
 export function pageChrome(pathname: string): PageChrome {
-  if (isLessonPlayerPath(pathname)) return { header: false, footer: false, search: false };
+  if (isLessonPlayerPath(pathname) || FULL_SCREEN.some((re) => re.test(pathname)))
+    return { header: false, footer: false, search: false };
   const context = WORKSPACES.find(([re]) => re.test(pathname))?.[1];
   const catalogue = /^\/courses\/?$/.test(pathname);
   return {
