@@ -16,12 +16,11 @@ const BROWSING = [
   /^\/courses(\/.*)?$/,
   /^\/about\/?$/,
   /^\/become-a-creator\/?$/,
-  /^\/verify(\/.*)?$/,
   /^\/certificates\/[^/]+\/?$/,
 ];
 
-/** Pages that draw their own full-screen layout (the split sign-in and register pages). */
-const FULL_SCREEN = [/^\/(login|register)\/?$/];
+/** Pages that draw their own full-screen layout (the split sign-in, register and verify pages). */
+const FULL_SCREEN = [/^\/(login|register)\/?$/, /^\/verify(\/.*)?$/];
 
 const WORKSPACES: [RegExp, string][] = [
   [/^\/creator(\/|$)/, "Creator Studio"],

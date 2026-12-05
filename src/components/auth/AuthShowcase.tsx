@@ -126,17 +126,21 @@ function CourseTicker() {
 
 /**
  * The blue left half of the split sign-in and register pages: brand pill, floating course
- * tiles, a two-line headline (second line in yellow), live lesson dots and the course ticker.
+ * tiles, a two-line headline (second line in yellow), live lesson dots (or a page's own
+ * `visual`) and the course ticker. Used by sign-in, register and certificate verification.
  * Needs home.css loaded and a `.home` ancestor.
  */
 export function AuthShowcase({
   title,
   accent,
   body,
+  visual,
 }: {
   title: ReactNode;
   accent: ReactNode;
   body: ReactNode;
+  /** Replaces the lesson dots. */
+  visual?: ReactNode;
 }) {
   return (
     <section
@@ -170,7 +174,7 @@ export function AuthShowcase({
           </h2>
           <p className="mt-5 max-w-md text-base leading-relaxed text-white/80">{body}</p>
           <div className="mt-10 hidden sm:block">
-            <LessonDots />
+            {visual ?? <LessonDots />}
           </div>
         </div>
       </div>

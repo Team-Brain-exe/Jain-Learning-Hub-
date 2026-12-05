@@ -8,8 +8,6 @@ describe("pageChrome", () => {
     "/courses/git-and-github-for-beginners",
     "/about",
     "/become-a-creator",
-    "/verify",
-    "/verify/ABC-123",
     "/certificates/abc",
   ])("%s is a browsing page with the footer", (p) => expect(pageChrome(p).footer).toBe(true));
 
@@ -34,7 +32,7 @@ describe("pageChrome", () => {
     expect(pageChrome("/learn/git/quiz").header).toBe(true);
   });
 
-  it.each(["/login", "/register"])("%s fills the screen without header or footer", (p) =>
+  it.each(["/login", "/register", "/verify", "/verify/ABC-123"])("%s fills the screen without header or footer", (p) =>
     expect(pageChrome(p)).toMatchObject({ header: false, footer: false }),
   );
 
