@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -16,6 +17,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { Toaster } from "@/components/ui/sonner";
 import { initializeAuth } from "@/hooks/use-auth";
+import { pageChrome } from "@/lib/page-chrome";
 
 function NotFoundComponent() {
   return (
@@ -101,6 +103,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" },
+      // Display face for the site footer and homepage-style headings on every page.
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&display=swap" },
     ],
   }),
   shellComponent: RootShell,
@@ -125,6 +129,9 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Which shared chrome this page gets: the lesson player brings its own bar; task pages skip the footer.
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const chrome = pageChrome(pathname);
 
   useEffect(() => {
     void initializeAuth();
@@ -134,11 +141,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <div className="flex min-h-screen flex-col">
-        <SiteHeader />
+        {chrome.header && <SiteHeader />}
         <main className="flex-1">
           <Outlet />
         </main>
-        <SiteFooter />
+        {chrome.footer && <SiteFooter />}
       </div>
       <Toaster position="top-center" />
     </QueryClientProvider>
