@@ -20,8 +20,8 @@ const BROWSING = [
   /^\/certificates\/[^/]+\/?$/,
 ];
 
-/** Pages that draw their own full-screen layout (the split sign-in page). */
-const FULL_SCREEN = [/^\/login\/?$/];
+/** Pages that draw their own full-screen layout (the split sign-in and register pages). */
+const FULL_SCREEN = [/^\/(login|register)\/?$/];
 
 const WORKSPACES: [RegExp, string][] = [
   [/^\/creator(\/|$)/, "Creator Studio"],

@@ -34,10 +34,9 @@ describe("pageChrome", () => {
     expect(pageChrome("/learn/git/quiz").header).toBe(true);
   });
 
-  it("lets the sign-in page fill the screen without header or footer", () => {
-    expect(pageChrome("/login")).toMatchObject({ header: false, footer: false });
-    expect(pageChrome("/register").header).toBe(true);
-  });
+  it.each(["/login", "/register"])("%s fills the screen without header or footer", (p) =>
+    expect(pageChrome(p)).toMatchObject({ header: false, footer: false }),
+  );
 
   it("shows the header search everywhere except the catalogue and workspaces", () => {
     expect(pageChrome("/").search).toBe(true);
