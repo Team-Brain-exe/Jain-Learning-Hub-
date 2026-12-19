@@ -355,9 +355,15 @@ export function fetchQuizAttempts(quizId: string) {
   );
 }
 
+export interface BackendQuizAnswerSubmission {
+  question_id: string;
+  selected_option_index: number;
+}
+
 export function submitQuizAttempt(
   quizId: string,
-  answers: Record<string, number>,
+
+  answers: BackendQuizAnswerSubmission[],
 ) {
   return apiRequest<BackendQuizAttempt>(
     `/api/quizzes/${encodeURIComponent(quizId)}/attempts`,

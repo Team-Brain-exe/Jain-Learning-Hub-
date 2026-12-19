@@ -151,6 +151,17 @@ describe("Phase 2: Courses, enrollment and learning integration", () => {
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
         }
+        if (String(url).includes("/api/courses")) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: "course_synced_99",
+                slug: "synced-course",
+              },
+            ]),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
         return new Response("Not found", { status: 404 });
       });
 
@@ -159,7 +170,8 @@ describe("Phase 2: Courses, enrollment and learning integration", () => {
       const stateRaw = localStorage.getItem("jfet-learner-v2");
       expect(stateRaw).not.toBeNull();
       const parsed = JSON.parse(stateRaw!);
-      expect(parsed.enrolled).toContain("course_synced_99");
+      expect(parsed.enrolled).toContain("synced-course");
+      expect(parsed.enrolled).not.toContain("course_synced_99");
     });
   });
 
@@ -269,8 +281,12 @@ describe("Phase 2: Courses, enrollment and learning integration", () => {
         );
       });
 
-      const res = await submitQuizAttempt("quiz-01", { "q-1": 0 });
-      expect(requestBody.answers).toEqual({ "q-1": 0 });
+      const res = await submitQuizAttempt("quiz-01", [
+        { question_id: "q-1", selected_option_index: 0 },
+      ]);
+      expect(requestBody.answers).toEqual([
+        { question_id: "q-1", selected_option_index: 0 },
+      ]);
       expect(res.passed).toBe(true);
       expect(res.score_percentage).toBe(100);
     });

@@ -22,6 +22,8 @@ export interface Lesson {
 }
 export interface Module { title: string; lessons: Lesson[] }
 export interface Course {
+  /** Backend UUID; absent for local/demo courses. */
+  backendId?: string;
   slug: string;
   title: string;
   category: string;
