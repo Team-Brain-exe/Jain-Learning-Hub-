@@ -234,7 +234,8 @@ class StorageService:
 
         target_path = StorageService.resolve_local_path(storage_key)
         target_path.parent.mkdir(parents=True, exist_ok=True)
-        target_path.write_bytes(content)
+        with target_path.open("xb") as stored_file:
+            stored_file.write(content)
         return len(content)
 
     @staticmethod

@@ -87,8 +87,9 @@ def test_e2e_ai_course_submission_to_faculty_review_and_danwin_enrollment(
     3. Course transitions to FACULTY_REVIEW (AI NEVER auto-publishes).
     4. Learner tries to enroll in course during review -> rejected (400 Bad Request).
     5. Assigned faculty retrieves course review with AI findings, citations, and report.
-    6. Assigned faculty approves course -> PUBLISHED.
-    7. Learner can now enroll in published course (201 Created).
+    6. Assigned faculty approves course -> APPROVED.
+    7. Student explicitly publishes the course -> PUBLISHED.
+    8. Learner can now enroll in published course (201 Created).
     """
     perm = setup_ai_e2e_data["permission"]
 
@@ -234,12 +235,24 @@ def test_e2e_ai_course_submission_to_faculty_review_and_danwin_enrollment(
     )
 
     assert decision_res.status_code == 200
-    assert decision_res.json()["status"] == "PUBLISHED"
+    assert decision_res.json()["status"] == "APPROVED"
+
+    db_session.refresh(course)
+    assert course.status == CourseLifecycleStatus.APPROVED
+
+    # 6. Student explicitly publishes the faculty-approved course
+    publish_res = client.post(
+        f"/api/courses/{course.id}/publish",
+        headers=auth_headers["student_creator"]
+    )
+
+    assert publish_res.status_code == 200, publish_res.text
+    assert publish_res.json()["status"] == "PUBLISHED"
 
     db_session.refresh(course)
     assert course.status == CourseLifecycleStatus.PUBLISHED
 
-    # 6. Now student can successfully enroll
+    # 7. Now student can successfully enroll
     enroll_success = client.post(
         f"/api/courses/{course.id}/enroll",
         headers=auth_headers["student_learner"]

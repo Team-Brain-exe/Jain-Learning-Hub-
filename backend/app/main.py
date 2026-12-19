@@ -7,6 +7,7 @@ from app.database import Base, engine, SessionLocal
 # Database models
 from app.models.user import User
 from app.models.upload_permission import VerifiedFaculty, UploadPermission
+from app.models.permission_proposal_document import PermissionProposalDocument
 from app.models.course import Course, Module, Lesson, MediaAsset
 from app.models.ai_review import AIReviewJob, AIFinding
 from app.models.learning import (
@@ -21,6 +22,7 @@ from app.models.certificate import Certificate
 # API routers
 from app.routers import (
     upload_permissions,
+    proposal_documents,
     courses,
     uploads,
     learning,
@@ -161,6 +163,7 @@ app.include_router(auth.router)
 
 # Faculty consent API
 app.include_router(upload_permissions.router)
+app.include_router(proposal_documents.router)
 
 
 # Haripriya's existing APIs
@@ -169,3 +172,8 @@ app.include_router(uploads.router)
 app.include_router(learning.router)
 app.include_router(certificates.router)
 app.include_router(ai_reviews.router)
+
+
+
+
+

@@ -65,7 +65,7 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
 export function RequireCreatorAccess({ children }: { children: ReactNode }) {
   const { user, role, token, isSignedIn, isRestoring } = useAuth();
   const shouldCheckPermissions =
-    !isRestoring && isSignedIn && role === "learner" && Boolean(token);
+    !isRestoring && isSignedIn && Boolean(token);
   const { items, loading, error, retry } = useMyUploadPermissions(
     shouldCheckPermissions,
   );
@@ -89,7 +89,7 @@ export function RequireCreatorAccess({ children }: { children: ReactNode }) {
   }
 
   // Preserve the existing demo creator workflow without making an API call.
-  if (role === "creator") return <>{children}</>;
+  if (role === "creator" && !token) return <>{children}</>;
 
   if (role !== "learner") {
     return (

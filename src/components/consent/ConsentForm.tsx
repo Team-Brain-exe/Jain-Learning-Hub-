@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { FieldError } from "@/components/consent/FieldError";
@@ -29,11 +29,13 @@ export function ConsentForm({
   faculty,
   facultyLoading = false,
 }: {
-  onSubmit: (values: ConsentFormValues) => void | Promise<void>;
+  onSubmit: (values: ConsentFormValues, files: File[]) => void | Promise<void>;
   faculty: FacultyDirectoryItem[];
   facultyLoading?: boolean;
 }) {
   const uid = useId();
+  const [proposalFiles, setProposalFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState("");
 
   const {
     register,
@@ -82,7 +84,7 @@ export function ConsentForm({
   return (
     <form
       noValidate
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit((values) => onSubmit(values, proposalFiles))}
       className={`${card} space-y-5`}
     >
       <div>
@@ -201,6 +203,84 @@ export function ConsentForm({
         )}
       </div>
 
+      <div className="space-y-3">
+        <div>
+          <label className="text-sm font-medium" htmlFor="proposal-documents">
+            Proposal documents (optional)
+          </label>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Upload PDF, PPT, PPTX or DOCX files. Maximum 5 files, 30 MB each.
+          </p>
+        </div>
+
+        <input
+          id="proposal-documents"
+          type="file"
+          multiple
+          accept=".pdf,.ppt,.pptx,.docx"
+          className="block w-full rounded-lg border border-border p-3 text-sm"
+          onChange={(event) => {
+            const selected = Array.from(event.target.files ?? []);
+            const allowed = /\.(pdf|ppt|pptx|docx)$/i;
+            const maxSize = 30 * 1024 * 1024;
+
+            if (selected.length > 5) {
+              setFileError("You can select a maximum of 5 documents.");
+              setProposalFiles([]);
+              event.target.value = "";
+              return;
+            }
+
+            const invalid = selected.find(
+              (file) => !allowed.test(file.name) || file.size > maxSize || file.size === 0,
+            );
+
+            if (invalid) {
+              setFileError(
+                `${invalid.name}: choose a valid PDF, PPT, PPTX or DOCX file under 30 MB.`,
+              );
+              setProposalFiles([]);
+              event.target.value = "";
+              return;
+            }
+
+            setFileError("");
+            setProposalFiles(selected);
+          }}
+        />
+
+        {fileError && (
+          <p className="text-sm text-destructive" role="alert">
+            {fileError}
+          </p>
+        )}
+
+        {proposalFiles.length > 0 && (
+          <ul className="space-y-2">
+            {proposalFiles.map((file, index) => (
+              <li
+                key={`${file.name}-${index}`}
+                className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm"
+              >
+                <span className="min-w-0 break-all">
+                  {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 text-destructive hover:underline"
+                  onClick={() => {
+                    setProposalFiles((current) =>
+                      current.filter((_, fileIndex) => fileIndex !== index),
+                    );
+                  }}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div>
         <div className="flex items-start gap-3">
           <input
@@ -240,3 +320,5 @@ export function ConsentForm({
     </form>
   );
 }
+
+

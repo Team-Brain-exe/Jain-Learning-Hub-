@@ -26,7 +26,7 @@ export const Route = createFileRoute("/courses/$slug")({
   head: ({ loaderData }) => ({
     meta: loaderData?.course
       ? [
-          { title: `${loaderData.course.title} — JAIN FET Learning Hub` },
+          { title: `${loaderData.course.title} â€” JAIN FET Learning Hub` },
           { name: "description", content: loaderData.course.description },
           { property: "og:title", content: loaderData.course.title },
           { property: "og:description", content: loaderData.course.description },
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/courses/$slug")({
           { name: "twitter:card", content: "summary_large_image" },
         ]
       : [
-          { title: "Course not found — JAIN FET Learning Hub" },
+          { title: "Course not found â€” JAIN FET Learning Hub" },
           { name: "robots", content: "noindex" },
         ],
   }),
@@ -162,7 +162,7 @@ function CourseView({ course }: { course: Course }) {
               <Link to="/courses" className="hover:text-primary">
                 Courses
               </Link>{" "}
-              ›{" "}
+              â€º{" "}
               <Link
                 to="/courses"
                 search={{ category: course.category }}
@@ -204,7 +204,7 @@ function CourseView({ course }: { course: Course }) {
                   className="inline-flex h-12 items-center gap-2 rounded-md bg-success px-8 font-semibold text-primary-foreground"
                 >
                   <CheckCircle2 className="h-5 w-5" />
-                  Enrolled · Go to My Learning
+                  Enrolled Â· Go to My Learning
                 </Link>
               ) : (
                 <button
@@ -355,7 +355,7 @@ function CourseView({ course }: { course: Course }) {
                             {module.title}
                           </p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {module.lessons.length} lessons · {minutes} min
+                            {module.lessons.length} lessons Â· {minutes} min
                           </p>
                         </div>
 
@@ -420,7 +420,7 @@ function CourseView({ course }: { course: Course }) {
             )}
 
             <p className="mt-3 text-xs text-muted-foreground">
-              Demo enrollment — saved on this device only.
+              Demo enrollment â€” saved on this device only.
             </p>
           </div>
 
