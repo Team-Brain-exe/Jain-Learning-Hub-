@@ -1,14 +1,23 @@
+
 import re
 import uuid
+from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from app.models.user import User
-from app.services.notification_service import EmailNotificationService
-from typing import List
 
 from app.database import get_db
-from app.models.course import Course, Module, Lesson, MediaAsset, CourseLifecycleStatus, UploadSessionStatus
+from app.models.user import User
+from app.models.course import (
+    Course,
+    Module,
+    Lesson,
+    MediaAsset,
+    CourseLifecycleStatus,
+    UploadSessionStatus,
+)
+from app.models.ai_review import AIReviewJob
 from app.schemas.course import (
     CourseCreateRequest,
     CourseUpdateRequest,
@@ -19,10 +28,9 @@ from app.schemas.ai_review import (
     CourseSubmissionRequest,
     FacultyPublicationDecisionRequest,
     FacultyCourseReviewDetail,
-    AIReviewJobResponse,
 )
 from app.services.ai_review_service import AIReviewService
-from app.models.ai_review import AIReviewJob
+from app.services.notification_service import EmailNotificationService
 from app.core.auth_guards import (
     get_current_user,
     require_role,
@@ -30,12 +38,15 @@ from app.core.auth_guards import (
     verify_approved_upload_permission,
 )
 
+
 router = APIRouter(prefix="/api/courses", tags=["Courses"])
+
 
 def slugify(title: str) -> str:
     cleaned = re.sub(r"[^\w\s-]", "", title.lower())
     base_slug = re.sub(r"[\s_-]+", "-", cleaned).strip("-")
     return f"{base_slug}-{uuid.uuid4().hex[:6]}"
+
 
 @router.get("", response_model=List[CourseResponse])
 def list_courses(
@@ -43,11 +54,16 @@ def list_courses(
     db: Session = Depends(get_db)
 ):
     """
-    Public course catalog: Only lists PUBLISHED courses to learners.
+    Public course catalog.
+    Only PUBLISHED courses are visible to learners.
     """
-    query = db.query(Course).filter(Course.status == CourseLifecycleStatus.PUBLISHED)
+    query = db.query(Course).filter(
+        Course.status == CourseLifecycleStatus.PUBLISHED
+    )
+
     if category:
         query = query.filter(Course.category == category)
+
     return query.order_by(Course.created_at.desc()).all()
 
 
@@ -57,8 +73,8 @@ def list_my_created_courses(
     user: CurrentUser = Depends(require_role("student")),
 ):
     """
-    List all courses created by the currently logged-in student across all lifecycle
-    statuses (DRAFT, SUBMITTED, FACULTY_REVIEW, REVISION_REQUESTED, REJECTED, PUBLISHED).
+    List all courses created by the currently logged-in student
+    across all lifecycle statuses.
     """
     return (
         db.query(Course)
@@ -74,42 +90,55 @@ def _attach_validated_modules(
     modules_data: list,
     user_id: str,
 ) -> None:
-    """Validate referenced media assets and attach modules/lessons to a course."""
+    """Validate referenced media assets and attach modules/lessons."""
+
     for m_idx, m_data in enumerate(modules_data):
         mod = Module(
             title=m_data.title,
             description=m_data.description,
             order_index=m_data.order_index or m_idx,
         )
+
         for l_idx, l_data in enumerate(m_data.lessons):
             if l_data.media_asset_id:
-                asset = db.query(MediaAsset).filter(MediaAsset.id == l_data.media_asset_id).first()
+                asset = (
+                    db.query(MediaAsset)
+                    .filter(MediaAsset.id == l_data.media_asset_id)
+                    .first()
+                )
+
                 if not asset:
                     raise HTTPException(
                         status_code=status.HTTP_404_NOT_FOUND,
                         detail=f"Referenced media asset '{l_data.media_asset_id}' not found.",
                     )
+
                 if asset.uploader_id != user_id:
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail="Access denied: You cannot attach another user's media asset.",
                     )
+
                 if asset.upload_status != UploadSessionStatus.FINALIZED:
                     raise HTTPException(
                         status_code=status.HTTP_400_BAD_REQUEST,
                         detail="Referenced media asset must be finalized before attaching to a course.",
                     )
+
                 if asset.permission_id != course.permission_id:
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail="Media asset permission mismatch.",
                     )
+
                 if asset.course_id is not None and asset.course_id != course.id:
                     raise HTTPException(
                         status_code=status.HTTP_409_CONFLICT,
                         detail="Media asset already belongs to a course.",
                     )
+
                 asset.course = course
+
             lesson = Lesson(
                 title=l_data.title,
                 content=l_data.content,
@@ -117,27 +146,33 @@ def _attach_validated_modules(
                 order_index=l_data.order_index or l_idx,
                 media_asset_id=l_data.media_asset_id,
             )
+
             mod.lessons.append(lesson)
+
         course.modules.append(mod)
 
-@router.post("", response_model=CourseResponse, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "",
+    response_model=CourseResponse,
+    status_code=status.HTTP_201_CREATED
+)
 def create_course(
     payload: CourseCreateRequest,
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role("student"))
 ):
     """
-    Student creator creates course draft.
-    Must verify approved upload permission before drafting course!
+    Student creator creates a course draft.
+    Approved creator permission is required before drafting.
     """
-    # 1. Server-side verification of approved permission
+
     permission = verify_approved_upload_permission(
         db=db,
         student_id=user.id,
         permission_id=payload.permission_id
     )
 
-    # 2. Build course and embedded modules/lessons
     course = Course(
         creator_id=user.id,
         permission_id=permission.id,
@@ -151,12 +186,19 @@ def create_course(
         faculty_reviewer_id=permission.faculty_id
     )
 
-    _attach_validated_modules(db=db, course=course, modules_data=payload.modules, user_id=user.id)
+    _attach_validated_modules(
+        db=db,
+        course=course,
+        modules_data=payload.modules,
+        user_id=user.id
+    )
 
     db.add(course)
     db.commit()
     db.refresh(course)
+
     return course
+
 
 @router.get("/{id}", response_model=CourseResponse)
 def get_course_detail(
@@ -165,22 +207,32 @@ def get_course_detail(
     user: CurrentUser = Depends(get_current_user)
 ):
     """
-    Get course by ID. Published courses are accessible to all.
-    Draft/Submitted courses are accessible only to the creator or assigned faculty.
+    Published courses are accessible to all authenticated users.
+    Unpublished courses are accessible only to their creator,
+    assigned faculty reviewer, or admin.
     """
+
     course = db.query(Course).filter(Course.id == id).first()
+
     if not course:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found."
+        )
 
     if course.status != CourseLifecycleStatus.PUBLISHED:
-        # Check permissions: must be creator or faculty reviewer
-        if course.creator_id != user.id and course.faculty_reviewer_id != user.id and user.role != "admin":
+        if (
+            course.creator_id != user.id
+            and course.faculty_reviewer_id != user.id
+            and user.role != "admin"
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied: This course is not published and can only be viewed by its creator or reviewer."
             )
 
     return course
+
 
 @router.patch("/{id}", response_model=CourseResponse)
 def update_course(
@@ -190,19 +242,35 @@ def update_course(
     user: CurrentUser = Depends(require_role("student"))
 ):
     """
-    Creator edits course draft. Edits are restricted when course is locked under review.
+    Creator edits a course draft.
+    Editing is restricted while the course is under review
+    or after publication.
     """
+
     course = db.query(Course).filter(Course.id == id).first()
+
     if not course:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found."
+        )
 
     if course.creator_id != user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You do not own this course.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this course."
+        )
 
-    # Restrict edits if locked under review or already published
+    verify_approved_upload_permission(
+        db=db,
+        student_id=user.id,
+        permission_id=course.permission_id
+    )
+
     if course.status in [
         CourseLifecycleStatus.AI_PROCESSING,
         CourseLifecycleStatus.FACULTY_REVIEW,
+        CourseLifecycleStatus.APPROVED,
         CourseLifecycleStatus.PUBLISHED,
     ]:
         raise HTTPException(
@@ -219,6 +287,7 @@ def update_course(
     if modules_payload is not None:
         course.modules.clear()
         db.flush()
+
         _attach_validated_modules(
             db=db,
             course=course,
@@ -228,9 +297,12 @@ def update_course(
 
     db.commit()
     db.refresh(course)
+
     return course
 
-# ----------------- SUBMISSION & FACULTY PUBLICATION REVIEW (PHASE 3) -----------------
+
+# ---------------- SUBMISSION & FACULTY REVIEW ----------------
+
 
 @router.post("/{id}/submit", response_model=CourseSubmissionResponse)
 def submit_course_for_review(
@@ -240,31 +312,41 @@ def submit_course_for_review(
     user: CurrentUser = Depends(require_role("student"))
 ):
     """
-    Student submits course draft for review.
-    Lifecycle transition: DRAFT -> SUBMITTED -> AI_PROCESSING -> FACULTY_REVIEW.
-    Triggers AI review job referencing assets and course structure.
+    Student submits a course draft for review.
+
+    Lifecycle:
+    DRAFT -> SUBMITTED -> AI_PROCESSING -> FACULTY_REVIEW
     """
+
     course = db.query(Course).filter(Course.id == id).first()
+
     if not course:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found."
+        )
 
     if course.creator_id != user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You do not own this course.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this course."
+        )
 
-    if course.status not in [CourseLifecycleStatus.DRAFT, CourseLifecycleStatus.REVISION_REQUESTED]:
+    if course.status not in [
+        CourseLifecycleStatus.DRAFT,
+        CourseLifecycleStatus.REVISION_REQUESTED
+    ]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Cannot submit course currently in '{course.status}' state."
         )
 
-    # Re-verify that the underlying upload permission is still approved
     verify_approved_upload_permission(
         db=db,
         student_id=user.id,
         permission_id=course.permission_id
     )
 
-    # Resolve the selected faculty using the database.
     faculty_query = db.query(User).filter(
         User.role == "faculty",
         User.is_active.is_(True),
@@ -272,8 +354,7 @@ def submit_course_for_review(
 
     if payload is not None:
         faculty = faculty_query.filter(
-            func.lower(User.email) ==
-            payload.faculty_email.strip().lower()
+            func.lower(User.email) == payload.faculty_email.strip().lower()
         ).first()
     else:
         faculty = faculty_query.filter(
@@ -292,9 +373,7 @@ def submit_course_for_review(
             detail="You cannot review your own course."
         )
 
-    student = db.query(User).filter(
-        User.id == user.id
-    ).first()
+    student = db.query(User).filter(User.id == user.id).first()
 
     if not student:
         raise HTTPException(
@@ -303,13 +382,14 @@ def submit_course_for_review(
         )
 
     course.faculty_reviewer_id = faculty.id
-
-    # 1. Transition to SUBMITTED -> AI_PROCESSING
     course.status = CourseLifecycleStatus.SUBMITTED
+
     db.commit()
 
-    # 2. Trigger AI Review Job (Prit's pipeline adapter)
-    job = AIReviewService.trigger_ai_review(db=db, course=course)
+    job = AIReviewService.trigger_ai_review(
+        db=db,
+        course=course
+    )
 
     db.refresh(course)
 
@@ -319,8 +399,7 @@ def submit_course_for_review(
 
     if course.status == CourseLifecycleStatus.FACULTY_REVIEW:
         notification = (
-            EmailNotificationService
-            .send_faculty_course_review_notification(
+            EmailNotificationService.send_faculty_course_review_notification(
                 faculty_email=faculty.email,
                 faculty_name=faculty.name,
                 student_name=student.name,
@@ -360,15 +439,23 @@ def resubmit_revised_course(
     user: CurrentUser = Depends(require_role("student")),
 ):
     """
-    Student resubmits a revised or previously rejected course for faculty review.
-    Re-runs AI verification and notifies the assigned faculty reviewer.
+    Student resubmits a revised or rejected course.
+    AI verification runs again before faculty review.
     """
+
     course = db.query(Course).filter(Course.id == id).first()
+
     if not course:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found."
+        )
 
     if course.creator_id != user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You do not own this course.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this course."
+        )
 
     if course.status not in [
         CourseLifecycleStatus.DRAFT,
@@ -377,45 +464,81 @@ def resubmit_revised_course(
     ]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Cannot resubmit course currently in '{course.status}' state.",
+            detail=f"Cannot resubmit course currently in '{course.status}' state."
         )
 
     if course.status == CourseLifecycleStatus.REJECTED:
         course.status = CourseLifecycleStatus.REVISION_REQUESTED
         db.flush()
 
-    return submit_course_for_review(id=id, payload=payload, db=db, user=user)
+    return submit_course_for_review(
+        id=id,
+        payload=payload,
+        db=db,
+        user=user
+    )
 
-@router.get("/faculty/reviews", response_model=List[CourseResponse], tags=["Faculty Review"])
+
+# ---------------- FACULTY REVIEW ----------------
+
+
+@router.get(
+    "/faculty/reviews",
+    response_model=List[CourseResponse],
+    tags=["Faculty Review"]
+)
 def list_faculty_course_reviews(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role("faculty"))
 ):
-    """
-    Faculty reviewer lists all submitted courses assigned to them for publication review.
-    """
-    return db.query(Course).filter(
-        Course.faculty_reviewer_id == user.id,
-        Course.status.in_([CourseLifecycleStatus.FACULTY_REVIEW, CourseLifecycleStatus.SUBMITTED])
-    ).order_by(Course.updated_at.desc()).all()
+    """List courses awaiting review by the assigned faculty member."""
 
-@router.get("/faculty/reviews/{id}", response_model=FacultyCourseReviewDetail, tags=["Faculty Review"])
+    return (
+        db.query(Course)
+        .filter(
+            Course.faculty_reviewer_id == user.id,
+            Course.status.in_([
+                CourseLifecycleStatus.FACULTY_REVIEW,
+                CourseLifecycleStatus.SUBMITTED
+            ])
+        )
+        .order_by(Course.updated_at.desc())
+        .all()
+    )
+
+
+@router.get(
+    "/faculty/reviews/{id}",
+    response_model=FacultyCourseReviewDetail,
+    tags=["Faculty Review"]
+)
 def get_faculty_course_review_detail(
     id: str,
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role("faculty"))
 ):
-    """
-    Faculty inspects course contents, uploaded media, and AI fact-checking/transcription findings.
-    """
+    """Faculty inspects course contents and AI review findings."""
+
     course = db.query(Course).filter(Course.id == id).first()
+
     if not course:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found."
+        )
 
     if course.faculty_reviewer_id != user.id and user.role != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You are not assigned to review this course.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You are not assigned to review this course."
+        )
 
-    latest_job = db.query(AIReviewJob).filter(AIReviewJob.course_id == course.id).order_by(AIReviewJob.created_at.desc()).first()
+    latest_job = (
+        db.query(AIReviewJob)
+        .filter(AIReviewJob.course_id == course.id)
+        .order_by(AIReviewJob.created_at.desc())
+        .first()
+    )
 
     return FacultyCourseReviewDetail(
         course_id=course.id,
@@ -426,7 +549,12 @@ def get_faculty_course_review_detail(
         latest_ai_job=latest_job
     )
 
-@router.post("/faculty/reviews/{id}/decision", response_model=CourseResponse, tags=["Faculty Review"])
+
+@router.post(
+    "/faculty/reviews/{id}/decision",
+    response_model=CourseResponse,
+    tags=["Faculty Review"]
+)
 def submit_faculty_publication_decision(
     id: str,
     payload: FacultyPublicationDecisionRequest,
@@ -434,39 +562,69 @@ def submit_faculty_publication_decision(
     user: CurrentUser = Depends(require_role("faculty"))
 ):
     """
-    Faculty makes the final publication decision after evaluating AI findings.
+    Faculty makes the final review decision after evaluating AI findings.
+
     Supported decisions:
-      - APPROVE -> transitions course to PUBLISHED (now visible in public catalog)
+      - APPROVE -> transitions course to APPROVED (student must publish separately)
       - REJECT -> transitions course to REJECTED
       - REQUEST_REVISION -> transitions course to REVISION_REQUESTED
     """
+
     course = db.query(Course).filter(Course.id == id).first()
+
     if not course:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found."
+        )
 
     if course.faculty_reviewer_id != user.id and user.role != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: You are not authorized to make a publication decision on this course.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You are not authorized to make a publication decision on this course."
+        )
 
-    if course.status not in [CourseLifecycleStatus.FACULTY_REVIEW, CourseLifecycleStatus.SUBMITTED]:
+    if course.status not in [
+        CourseLifecycleStatus.FACULTY_REVIEW,
+        CourseLifecycleStatus.SUBMITTED
+    ]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Cannot submit faculty decision when course is in '{course.status}' state."
         )
 
     decision_clean = payload.decision.upper().strip()
+
     if decision_clean == "APPROVE":
         from app.models.ai_review import AIJobStatus
-        latest_job = db.query(AIReviewJob).filter(AIReviewJob.course_id == course.id).order_by(AIReviewJob.created_at.desc()).first()
-        if latest_job and latest_job.status in [AIJobStatus.QUEUED, AIJobStatus.PROCESSING, AIJobStatus.EXTRACTING, AIJobStatus.VERIFYING]:
+
+        latest_job = (
+            db.query(AIReviewJob)
+            .filter(AIReviewJob.course_id == course.id)
+            .order_by(AIReviewJob.created_at.desc())
+            .first()
+        )
+
+        if latest_job and latest_job.status in [
+            AIJobStatus.QUEUED,
+            AIJobStatus.PROCESSING,
+            AIJobStatus.EXTRACTING,
+            AIJobStatus.VERIFYING
+        ]:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Cannot approve course while AI verification job is still in progress."
             )
-        course.status = CourseLifecycleStatus.PUBLISHED
+
+        # Faculty approval is separate from publication.
+        course.status = CourseLifecycleStatus.APPROVED
+
     elif decision_clean == "REJECT":
         course.status = CourseLifecycleStatus.REJECTED
+
     elif decision_clean == "REQUEST_REVISION":
         course.status = CourseLifecycleStatus.REVISION_REQUESTED
+
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -474,8 +632,55 @@ def submit_faculty_publication_decision(
         )
 
     course.review_remarks = payload.remarks
+
     db.commit()
     db.refresh(course)
+
     return course
 
 
+# ---------------- STUDENT FINAL PUBLICATION ----------------
+
+
+@router.post("/{id}/publish", response_model=CourseResponse, tags=["Course Publication"])
+def publish_approved_course(
+    id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("student"))
+):
+    """
+    Student publishes their course only after faculty approval.
+
+    Lifecycle:
+    APPROVED -> PUBLISHED
+
+    Only the course owner can publish.
+    """
+
+    course = db.query(Course).filter(Course.id == id).first()
+
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found."
+        )
+
+    if course.creator_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this course."
+        )
+
+    if course.status != CourseLifecycleStatus.APPROVED:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Course must be approved by faculty before it can be published."
+        )
+
+    # Final publication happens only after explicit student action.
+    course.status = CourseLifecycleStatus.PUBLISHED
+
+    db.commit()
+    db.refresh(course)
+
+    return course

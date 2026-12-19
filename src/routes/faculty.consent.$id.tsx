@@ -2,8 +2,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   fetchFacultyPermissionDetail,
+  fetchProposalDocuments,
+  downloadProposalDocument,
   submitFacultyPermissionDecision,
   type UploadPermissionResponse,
+  type ProposalDocumentResponse,
 } from "@/lib/api-client";
 import { UploadPermissionBadge } from "@/components/consent/UploadPermissionBadge";
 import {
@@ -50,6 +53,10 @@ function FacultyConsentDetailContent({ id }: { id: string }) {
   const [item, setItem] = useState<UploadPermissionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<ProposalDocumentResponse[]>([]);
+  const [documentsLoading, setDocumentsLoading] = useState(true);
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   // Decision form state
   const [remarks, setRemarks] = useState("");
@@ -77,10 +84,48 @@ function FacultyConsentDetailContent({ id }: { id: string }) {
     }
   };
 
+  const loadDocuments = async () => {
+    setDocumentsLoading(true);
+    setDocumentsError(null);
+
+    try {
+      const data = await fetchProposalDocuments(id);
+      setDocuments(data);
+    } catch (err) {
+      setDocumentsError(
+        err instanceof Error ? err.message : "Unable to load proposal documents.",
+      );
+    } finally {
+      setDocumentsLoading(false);
+    }
+  };
   useEffect(() => {
     loadData();
+    loadDocuments();
   }, [id]);
 
+  const handleDocumentDownload = async (proposalDoc: ProposalDocumentResponse) => {
+    setDownloadingId(proposalDoc.id);
+    setDocumentsError(null);
+
+    try {
+      const blob = await downloadProposalDocument(id, proposalDoc.id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = proposalDoc.file_name;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setDocumentsError(
+        err instanceof Error ? err.message : "Unable to download this document.",
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
   const handleDecision = async (decision: "APPROVED" | "REJECTED") => {
     if (decision === "REJECTED" && !remarks.trim()) {
       setActionError("Please provide remarks explaining why the request was rejected.");
@@ -274,6 +319,61 @@ function FacultyConsentDetailContent({ id }: { id: string }) {
         </p>
       </div>
 
+      {/* Proposal Documents */}
+      <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <FileText className="h-4 w-4 text-muted-foreground" />
+          Student Proposal Documents
+        </h3>
+
+        {documentsLoading ? (
+          <p className="text-xs text-muted-foreground">Loading proposal documents...</p>
+        ) : documentsError ? (
+          <div className="space-y-2">
+            <p className="text-xs text-destructive">{documentsError}</p>
+            <button
+              type="button"
+              onClick={loadDocuments}
+              className={`${btnOutline} text-xs`}
+            >
+              Retry
+            </button>
+          </div>
+        ) : documents.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No proposal documents have been uploaded for this request.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {documents.map((proposalDoc) => (
+              <li
+                key={proposalDoc.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="break-all text-sm font-medium text-foreground">
+                    {proposalDoc.file_name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {(proposalDoc.file_size_bytes / (1024 * 1024)).toFixed(2)} MB
+                    {proposalDoc.created_at
+                      ? ` · Uploaded ${fmtDateTime(proposalDoc.created_at)}`
+                      : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDocumentDownload(proposalDoc)}
+                  disabled={downloadingId === proposalDoc.id}
+                  className={`${btnOutline} shrink-0 text-xs`}
+                >
+                  {downloadingId === proposalDoc.id ? "Downloading..." : "Download"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {/* Decision Section */}
       <div className="rounded-xl border border-border bg-card p-6 space-y-4">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">

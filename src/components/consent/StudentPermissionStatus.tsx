@@ -11,6 +11,10 @@ import {
 import { initializeAuth, useAuth } from "@/hooks/use-auth";
 import {
   createUploadPermission,
+  uploadProposalDocuments,
+  fetchProposalDocuments,
+  downloadProposalDocument,
+  type ProposalDocumentResponse,
   fetchFacultyDirectory,
   type FacultyDirectoryItem,
 } from "@/lib/api-client";
@@ -35,6 +39,10 @@ export function StudentPermissionStatus() {
   const [facultyAttempt, setFacultyAttempt] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [pendingDocumentUpload, setPendingDocumentUpload] = useState<{
+    permissionId: string;
+    files: File[];
+  } | null>(null);
 
   const canRequestPermission =
     !authChecking &&
@@ -98,12 +106,12 @@ export function StudentPermissionStatus() {
     setFacultyAttempt((attempt) => attempt + 1);
   };
 
-  const handleSubmit = async (values: ConsentFormValues) => {
+  const handleSubmit = async (values: ConsentFormValues, files: File[]) => {
     setSubmitError(null);
     setSuccessMessage(null);
 
     try {
-      await createUploadPermission({
+      const permission = await createUploadPermission({
         faculty_id: values.facultyId,
         title: values.title,
         content_type: values.category.toLowerCase(),
@@ -112,16 +120,48 @@ export function StudentPermissionStatus() {
         consent_declared: values.consent,
       });
 
-      setSuccessMessage(
-        "Your consent request has been submitted successfully. You can track its status below.",
-      );
+      if (files.length > 0) {
+        try {
+          await uploadProposalDocuments(permission.id, files);
+        } catch (uploadErr: unknown) {
+          setPendingDocumentUpload({ permissionId: permission.id, files });
+          retry();
+          setSubmitError(
+            `Request created, but documents could not be uploaded. Request ID: ${permission.id}. ${uploadErr instanceof Error ? uploadErr.message : "Please try again."}`
+          );
+          return;
+        }
+      }
 
+      setSuccessMessage(
+        files.length > 0
+          ? "Permission request and proposal documents submitted successfully."
+          : "Your consent request has been submitted successfully. You can track its status below.",
+      );
       retry();
     } catch (err: unknown) {
       setSubmitError(
-        err instanceof Error
-          ? err.message
-          : "Unable to submit your request. Please try again.",
+        err instanceof Error ? err.message : "Unable to submit your request. Please try again.",
+      );
+    }
+  };
+
+
+  const retryDocumentUpload = async () => {
+    if (!pendingDocumentUpload) return;
+
+    setSubmitError(null);
+    try {
+      await uploadProposalDocuments(
+        pendingDocumentUpload.permissionId,
+        pendingDocumentUpload.files,
+      );
+      setPendingDocumentUpload(null);
+      setSuccessMessage("Proposal documents uploaded successfully.");
+      retry();
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Document upload failed. Please try again.",
       );
     }
   };
@@ -224,6 +264,16 @@ export function StudentPermissionStatus() {
               />
             )}
           </>
+        )}
+
+        {pendingDocumentUpload && (
+          <button
+            type="button"
+            onClick={retryDocumentUpload}
+            className="mt-2 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+          >
+            Retry document upload
+          </button>
         )}
 
         {submitError && (
@@ -343,6 +393,84 @@ function PermissionItem({
           <span className="font-medium">Faculty remarks:</span> {p.remarks}
         </p>
       )}
+      <StudentProposalDocuments permissionId={p.id} />
     </li>
+  );
+}
+
+
+function StudentProposalDocuments({ permissionId }: { permissionId: string }) {
+  const [documents, setDocuments] = useState<ProposalDocumentResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const loadDocuments = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setDocuments(await fetchProposalDocuments(permissionId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load documents.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadDocuments();
+  }, [permissionId]);
+
+  const handleDownload = async (item: ProposalDocumentResponse) => {
+    setDownloadingId(item.id);
+    setError(null);
+    try {
+      const blob = await downloadProposalDocument(permissionId, item.id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = item.file_name;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to download document.");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-lg border border-border p-3">
+      <p className="text-sm font-medium">My proposal documents</p>
+      {loading && <p className="mt-2 text-xs text-muted-foreground">Loading documents...</p>}
+      {error && (
+        <div className="mt-2">
+          <p role="alert" className="text-xs text-destructive">{error}</p>
+          <button type="button" onClick={loadDocuments} className="mt-2 text-xs underline">Retry</button>
+        </div>
+      )}
+      {!loading && !error && documents.length === 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">No proposal documents uploaded.</p>
+      )}
+      {!loading && documents.length > 0 && (
+        <ul className="mt-2 space-y-2">
+          {documents.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="break-all text-xs">{item.file_name}</span>
+              <button
+                type="button"
+                onClick={() => handleDownload(item)}
+                disabled={downloadingId === item.id}
+                className="text-xs font-medium text-primary underline disabled:opacity-50"
+              >
+                {downloadingId === item.id ? "Downloading..." : "Download"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
