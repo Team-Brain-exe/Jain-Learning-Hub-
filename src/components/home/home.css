@@ -1,0 +1,492 @@
+/*
+ * Homepage-only styles. Loaded through the "/" route's head() links, so nothing here
+ * leaks into other pages. Theme tokens (--primary, --navy, --border…) come from styles.css;
+ * the extra accents below exist only on the homepage.
+ */
+.home {
+  --h-yel: oklch(0.87 0.17 92);
+  --h-yel-l: oklch(0.96 0.06 95);
+  --h-grn: oklch(0.72 0.17 152);
+  --h-grn-d: oklch(0.55 0.15 152);
+  --h-grn-l: oklch(0.94 0.07 152);
+  --h-blue-l: oklch(0.9 0.06 258);
+  --h-blue-xl: oklch(0.96 0.025 258);
+  --h-coral: oklch(0.76 0.14 35);
+  --h-coral-l: oklch(0.9 0.07 35);
+  --h-lav: oklch(0.82 0.1 295);
+  --h-lav-l: oklch(0.9 0.06 295);
+  --h-teal: oklch(0.8 0.11 200);
+  --h-teal-l: oklch(0.92 0.06 200);
+  overflow-x: clip;
+}
+
+.home .font-display {
+  font-family: "Inter Tight", var(--font-sans);
+  letter-spacing: -0.035em;
+}
+
+.home-dots {
+  background-image: radial-gradient(oklch(0.47 0.04 258 / 0.14) 1.2px, transparent 1.6px);
+  background-size: 20px 20px;
+}
+
+/* ---------- course cover patterns (hard-edged, no washes) ---------- */
+.pat-python {
+  background-color: var(--h-yel-l);
+  background-image:
+    radial-gradient(circle at 0 0, var(--h-yel) 0 38%, transparent 39%),
+    radial-gradient(circle at 100% 100%, var(--h-yel) 0 38%, transparent 39%),
+    radial-gradient(circle at 100% 0, var(--h-yel) 0 18%, transparent 19%);
+  background-size: 84px 84px;
+}
+.pat-dsa {
+  background-color: var(--h-blue-l);
+  background-image:
+    radial-gradient(circle, var(--primary) 0 26%, transparent 27%),
+    radial-gradient(circle, oklch(1 0 0 / 0.7) 0 10%, transparent 11%);
+  background-size:
+    56px 56px,
+    28px 28px;
+}
+.pat-mern {
+  background-color: var(--h-grn-l);
+  background-image:
+    radial-gradient(circle at 100% 50%, var(--h-grn-d) 0 49%, transparent 50%),
+    radial-gradient(circle at 0 50%, var(--h-grn) 0 49%, transparent 50%);
+  background-size: 80px 80px;
+  background-position:
+    0 0,
+    40px 40px;
+}
+.pat-ml {
+  background-color: var(--primary);
+  background-image: repeating-radial-gradient(
+    circle at 50% 110%,
+    transparent 0 22px,
+    oklch(1 0 0 / 0.22) 22px 44px
+  );
+}
+.pat-dbms {
+  background-color: var(--h-yel-l);
+  background-image:
+    radial-gradient(ellipse 50% 22% at 50% 30%, var(--primary) 0 98%, transparent 100%),
+    repeating-linear-gradient(0deg, var(--h-yel) 0 18px, transparent 18px 36px);
+}
+.pat-git {
+  background-color: var(--h-grn-l);
+  background-image:
+    repeating-radial-gradient(circle at 0 100%, var(--h-grn) 0 14px, transparent 14px 34px),
+    repeating-radial-gradient(circle at 100% 0, var(--h-blue-l) 0 14px, transparent 14px 34px);
+}
+
+/* small texture variants laid over a solid course colour (calendar tiles, swatches) */
+.tex-0 {
+  background-image: radial-gradient(circle, oklch(1 0 0 / 0.5) 0 22%, transparent 23%);
+  background-size: 50% 50%;
+}
+.tex-1 {
+  background-image: radial-gradient(circle at 100% 100%, oklch(1 0 0 / 0.5) 0 58%, transparent 59%);
+}
+.tex-2 {
+  background-image: repeating-linear-gradient(
+    45deg,
+    oklch(1 0 0 / 0.38) 0 5px,
+    transparent 5px 11px
+  );
+}
+.tex-3 {
+  background-image: radial-gradient(
+    circle at 50% 60%,
+    transparent 0 24%,
+    oklch(1 0 0 / 0.55) 25% 40%,
+    transparent 41%
+  );
+}
+.tex-4 {
+  background-image: linear-gradient(oklch(1 0 0 / 0.4) 0 0);
+  background-size: 100% 45%;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+/* ---------- motion ---------- */
+.home-marquee {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.home-marquee-track {
+  display: inline-flex;
+  animation: home-marquee var(--marquee-duration, 40s) linear infinite;
+}
+.home-marquee[data-reverse] .home-marquee-track {
+  animation-direction: reverse;
+}
+.home-marquee:hover .home-marquee-track {
+  animation-play-state: paused;
+}
+/* keyboard focus inside a row: stop the motion and let the row scroll, so the browser can
+   bring the focused pill into view instead of leaving it off-screen mid-animation */
+.home-marquee:focus-within {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.home-marquee:focus-within .home-marquee-track {
+  animation: none;
+}
+@keyframes home-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.home-bob {
+  animation: home-bob 6s ease-in-out infinite;
+}
+@keyframes home-bob {
+  50% {
+    translate: 0 -6px;
+  }
+}
+
+.home-tile-in {
+  animation: home-tile-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes home-tile-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+.home-stamp {
+  animation: home-stamp 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes home-stamp {
+  from {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+
+/* ---------- life: reveals, hero, ambient shapes ---------- */
+
+/* start states only apply once JS has mounted (.home-js), so content never stays hidden without it */
+.home-js .home-reveal {
+  opacity: 0;
+  translate: 0 28px;
+  transition:
+    opacity 0.7s ease,
+    translate 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.home-js .home-reveal.is-in {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.home-word {
+  display: inline-block;
+  animation: home-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes home-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.45em;
+    filter: blur(6px);
+  }
+}
+
+.home-breathe {
+  animation:
+    home-tile-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    home-breathe 7s ease-in-out 0.8s infinite;
+}
+@keyframes home-breathe {
+  50% {
+    scale: 1.035;
+  }
+}
+
+/* pointer parallax: the hero sets --px/--py in [-1, 1]; each layer sets its own --depth */
+.home-parallax {
+  transform: translate3d(
+    calc(var(--px, 0) * var(--depth, 10px)),
+    calc(var(--py, 0) * var(--depth, 10px)),
+    0
+  );
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.home-morph {
+  animation: home-morph 9s ease-in-out infinite;
+}
+@keyframes home-morph {
+  33% {
+    border-radius: 50% 50% 0 50%;
+    rotate: 8deg;
+  }
+  66% {
+    border-radius: 14px;
+    rotate: -6deg;
+  }
+}
+.home-spin {
+  animation: home-spin 22s linear infinite;
+}
+@keyframes home-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* arch statement: words light up as the section scrolls past */
+.home-lit {
+  transition: color 0.35s ease;
+}
+
+/* planner tiles pop in, staggered by texture so the grid shimmers rather than blinks */
+.home-cal .fc .hc-on .fc-daygrid-day-frame {
+  animation: home-pop 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.home-cal .fc .tex-1 .fc-daygrid-day-frame {
+  animation-delay: 60ms;
+}
+.home-cal .fc .tex-2 .fc-daygrid-day-frame {
+  animation-delay: 120ms;
+}
+.home-cal .fc .tex-3 .fc-daygrid-day-frame {
+  animation-delay: 180ms;
+}
+.home-cal .fc .tex-4 .fc-daygrid-day-frame {
+  animation-delay: 240ms;
+}
+@keyframes home-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+/* "Pause motion": freeze everything in place (and show reveals immediately) */
+.home[data-still] *,
+.home[data-still] *::before,
+.home[data-still] *::after {
+  animation-play-state: paused !important;
+}
+.home[data-still] .home-reveal {
+  opacity: 1;
+  translate: 0 0;
+  transition: none;
+}
+.home[data-still] .home-parallax {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home *,
+  .home *::before,
+  .home *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .home-js .home-reveal {
+    opacity: 1;
+    translate: 0 0;
+  }
+  .home-parallax {
+    transform: none !important;
+  }
+  /* without motion the rows can't scroll into view, so wrap them and drop the duplicate copy */
+  .home-marquee {
+    white-space: normal;
+  }
+  .home-marquee-track {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 12px;
+  }
+  .home-marquee-copy {
+    display: none !important;
+  }
+}
+
+/* ---------- arch statement ---------- */
+.home-arch {
+  border-radius: 600px 600px 0 0;
+  background: linear-gradient(var(--card), transparent);
+}
+.home-arch::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 45%;
+  background-image: radial-gradient(oklch(0.47 0.04 258 / 0.16) 1.4px, transparent 1.8px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(transparent, #000);
+  pointer-events: none;
+}
+@media (max-width: 860px) {
+  .home-arch {
+    border-radius: 400px 400px 0 0;
+  }
+}
+
+/* ---------- term planner: FullCalendar restyled as pattern tiles ---------- */
+.home-cal .fc {
+  --fc-border-color: transparent;
+  --fc-today-bg-color: transparent;
+  --fc-page-bg-color: transparent;
+  --fc-neutral-bg-color: transparent;
+  font-family: var(--font-sans);
+}
+.home-cal .fc .fc-multimonth {
+  border: 0;
+}
+/* room under each month so a tile's outline and Start/Done tag never touch the next title */
+.home-cal .fc .fc-multimonth-month {
+  padding-bottom: 20px;
+}
+@media (max-width: 640px) {
+  /* tiles are too small for the tags on phones; the outline alone marks start and end */
+  .home-cal .fc .hc-start .fc-daygrid-day-frame::after,
+  .home-cal .fc .hc-end .fc-daygrid-day-frame::after {
+    display: none;
+  }
+  .home-cal .fc .hc-end .fc-daygrid-day-frame {
+    outline: 3px solid var(--h-grn-d);
+    outline-offset: 2px;
+  }
+}
+.home-cal .fc .fc-multimonth-title {
+  font-family: "Inter Tight", var(--font-sans);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: left;
+  padding: 0 0 12px;
+}
+.home-cal .fc .fc-multimonth-header-table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  border: 0;
+}
+.home-cal .fc .fc-col-header-cell-cushion {
+  padding: 4px 0 6px;
+}
+.home-cal .fc td,
+.home-cal .fc th {
+  border: 0;
+}
+.home-cal .fc .fc-daygrid-day-frame {
+  position: relative;
+  margin: 2.5px;
+  aspect-ratio: 1;
+  min-height: 0;
+  border-radius: 10px;
+  background-color: oklch(0.96 0.012 258);
+}
+.home-cal .fc .fc-daygrid-day-events,
+.home-cal .fc .fc-daygrid-day-bottom {
+  display: none;
+}
+.home-cal .fc .fc-daygrid-day-top {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+}
+.home-cal .fc .fc-daygrid-day-number {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.home-cal .fc .hc-on .fc-daygrid-day-frame {
+  background-color: var(--hc-color);
+}
+.home-cal .fc .hc-on .fc-daygrid-day-number {
+  background: var(--card);
+}
+.home-cal .fc .hc-c0 {
+  --hc-color: var(--hc-0);
+}
+.home-cal .fc .hc-c1 {
+  --hc-color: var(--hc-1);
+}
+.home-cal .fc .hc-c2 {
+  --hc-color: var(--hc-2);
+}
+.home-cal .fc .hc-c3 {
+  --hc-color: var(--hc-3);
+}
+.home-cal .fc .hc-today .fc-daygrid-day-frame {
+  outline: 2.5px solid var(--foreground);
+  outline-offset: 1px;
+}
+.home-cal .fc .hc-start .fc-daygrid-day-frame {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+.home-cal .fc .hc-start .fc-daygrid-day-frame::after,
+.home-cal .fc .hc-end .fc-daygrid-day-frame::after {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+}
+.home-cal .fc .hc-start .fc-daygrid-day-frame::after {
+  content: "Start";
+  background: var(--navy);
+}
+.home-cal .fc .hc-end .fc-daygrid-day-frame::after {
+  content: "Done";
+  background: var(--h-grn-d);
+}
+.home-cal .fc .fc-day-other .fc-daygrid-day-frame,
+.home-cal .fc .fc-day-disabled .fc-daygrid-day-frame {
+  visibility: hidden;
+}
+.home-cal .fc .fc-day-disabled {
+  background: transparent;
+}
+.home-cal .fc .tex-0 .fc-daygrid-day-frame {
+  background-image: radial-gradient(circle, oklch(1 0 0 / 0.5) 0 22%, transparent 23%);
+  background-size: 50% 50%;
+}
+.home-cal .fc .tex-1 .fc-daygrid-day-frame {
+  background-image: radial-gradient(circle at 100% 100%, oklch(1 0 0 / 0.5) 0 58%, transparent 59%);
+}
+.home-cal .fc .tex-2 .fc-daygrid-day-frame {
+  background-image: repeating-linear-gradient(
+    45deg,
+    oklch(1 0 0 / 0.38) 0 5px,
+    transparent 5px 11px
+  );
+}
+.home-cal .fc .tex-3 .fc-daygrid-day-frame {
+  background-image: radial-gradient(
+    circle at 50% 60%,
+    transparent 0 24%,
+    oklch(1 0 0 / 0.55) 25% 40%,
+    transparent 41%
+  );
+}
+.home-cal .fc .tex-4 .fc-daygrid-day-frame {
+  background-image: linear-gradient(oklch(1 0 0 / 0.4) 0 0);
+  background-size: 100% 45%;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+/* drop FullCalendar's own toolbar: the planner renders its own labelled buttons */
+.home-cal .fc .fc-header-toolbar {
+  display: none;
+}
