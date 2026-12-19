@@ -5,14 +5,23 @@ import { toast } from "sonner";
 import { courseProgress, flattenLessons, lessonContent, type Course, type FlatLesson } from "@/data/courses";
 import { allCourses, findCourse, getQuiz, usePlatform } from "@/data/platform";
 import { LessonVideo } from "@/components/courses/LessonVideo";
-import { setLessonComplete, useLearner, visitLesson } from "@/hooks/use-enrollment";
+import { setLessonComplete, syncCourseProgressFromApi, useLearner, visitLesson } from "@/hooks/use-enrollment";
+import { useAuth } from "@/hooks/use-auth";
+import { fetchCourses, getStoredToken } from "@/lib/api-client";
+import { mapBackendCourse } from "@/lib/backend-course-mapper";
 
 export const Route = createFileRoute("/learn/$slug/$lessonId")({
   loader: ({ params }) => {
     const course = findCourse(params.slug);
-    const lesson = course && flattenLessons(course).find((l) => l.id === params.lessonId);
-    if (!course || !lesson) { if (typeof window === "undefined") return { course: null as Course | null, lesson: null as FlatLesson | null }; throw notFound(); }
-    return { course: course as Course | null, lesson: lesson as FlatLesson | null };
+    // A missing local course may be a published backend course loaded on the client.
+    if (!course) return { course: null as Course | null, lesson: null as FlatLesson | null };
+
+    const lesson = flattenLessons(course).find((l) => l.id === params.lessonId);
+    if (!lesson) {
+      if (typeof window === "undefined") return { course: null as Course | null, lesson: null as FlatLesson | null };
+      throw notFound();
+    }
+    return { course, lesson };
   },
   head: ({ loaderData }) => ({
     meta: loaderData?.course && loaderData.lesson
@@ -72,19 +81,82 @@ function LessonPage() {
   const data = Route.useLoaderData();
   const { slug, lessonId } = Route.useParams();
   const state = usePlatform();
-  const course = data.course ?? allCourses(state).find((c) => c.slug === slug);
-  const lesson = data.lesson ?? (course ? flattenLessons(course).find((l) => l.id === lessonId) : undefined);
+  const { user } = useAuth();
+  const [backendCourse, setBackendCourse] = useState<Course | null>(null);
+  const [backendLoading, setBackendLoading] = useState(
+    user?.role === "learner" && Boolean(getStoredToken()),
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (user?.role !== "learner" || !getStoredToken()) {
+      setBackendCourse(null);
+      setBackendLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setBackendLoading(true);
+
+    void fetchCourses()
+      .then(async (apiCourses) => {
+        const match = apiCourses.find(
+          (item) => item.slug === slug && item.status === "PUBLISHED",
+        );
+
+        if (!match) return;
+
+        const mappedCourse = mapBackendCourse(match);
+        if (cancelled) return;
+
+        setBackendCourse(mappedCourse);
+
+        try {
+          await syncCourseProgressFromApi(mappedCourse);
+        } catch (error) {
+          console.error("Unable to synchronize lesson progress:", error);
+        }
+      })
+      .catch((error) => {
+        console.error("Unable to load the published backend course:", error);
+      })
+      .finally(() => {
+        if (!cancelled) setBackendLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, user?.role]);
+
+  const localCourse = data.course ?? allCourses(state).find((item) => item.slug === slug);
+  const course = backendCourse ?? localCourse;
+  const lesson = backendCourse
+    ? flattenLessons(backendCourse).find((item) => item.id === lessonId)
+    : data.lesson ?? (course ? flattenLessons(course).find((item) => item.id === lessonId) : undefined);
+
+  if (!course && backendLoading) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <p className="text-sm text-muted-foreground">Loading your lesson...</p>
+      </div>
+    );
+  }
+
   if (!course || !lesson) return (
     <div className="mx-auto max-w-xl px-4 py-24 text-center">
       <h1 className="text-2xl font-bold">Lesson not found</h1>
       <Link to="/my-learning" className="mt-4 inline-block font-semibold text-primary">Back to My Learning</Link>
     </div>
   );
+
   return <LessonView course={course} lesson={lesson} />;
 }
 
 function LessonView({ course, lesson }: { course: Course; lesson: FlatLesson }) {
-  const hasQuiz = !!getQuiz(course.slug, usePlatform());
+  const hasQuiz = !!getQuiz(course.slug, usePlatform()) || Boolean(course.backendId);
   const navigate = useNavigate();
   const state = useLearner();
   const completed = state.completed[course.slug] ?? [];
@@ -108,7 +180,7 @@ function LessonView({ course, lesson }: { course: Course; lesson: FlatLesson }) 
 
   const go = (id: string) => navigate({ to: "/learn/$slug/$lessonId", params: { slug: course.slug, lessonId: id } });
   const toggleDone = () => {
-    setLessonComplete(course.slug, lesson.id, !isDone);
+    setLessonComplete(course.slug, lesson.id, !isDone, lesson.backendId);
     if (!isDone) toast.success("Lesson marked complete", { description: next ? `Up next: ${next.title}` : "You've reached the end of the course." });
   };
 
@@ -261,7 +333,11 @@ function LessonView({ course, lesson }: { course: Course; lesson: FlatLesson }) 
                 )}
               </div>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">Progress is saved on this device only (demo).</p>
+            <p className="mt-4 text-xs text-muted-foreground">
+              {course.backendId
+                ? "Progress is saved locally and synced to your account when available."
+                : "Progress is saved on this device only (demo)."}
+            </p>
           </div>
         </div>
       </div>

@@ -141,7 +141,7 @@ function CourseView({ course }: { course: Course }) {
   );
 
   const onEnroll = () => {
-    enroll(course.slug);
+    enroll(course.slug, course.backendId);
     toast.success(`You're enrolled in ${course.title}`, {
       description: "Demo enrollment saved on this device. Find it in My Learning.",
     });

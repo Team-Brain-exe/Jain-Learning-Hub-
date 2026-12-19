@@ -65,7 +65,7 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
 export function RequireCreatorAccess({ children }: { children: ReactNode }) {
   const { user, role, token, isSignedIn, isRestoring } = useAuth();
   const shouldCheckPermissions =
-    !isRestoring && isSignedIn && Boolean(token);
+    !isRestoring && isSignedIn && Boolean(token) && role === "learner";
   const { items, loading, error, retry } = useMyUploadPermissions(
     shouldCheckPermissions,
   );
