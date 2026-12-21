@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, CheckCircle, PlayCircle } from "lucide-react";
 import type { Course } from "@/data/courses";
+import { coursePattern } from "@/components/home/course-art";
 
 export interface ContinueLearningCardProps {
   course: Course;
@@ -24,41 +25,39 @@ export function ContinueLearningCard({
   return (
     <section
       aria-label="Continue Learning Spotlight"
-      className="overflow-hidden rounded-2xl border border-navy/30 bg-navy text-navy-foreground shadow-card"
+      className="overflow-hidden rounded-[28px] bg-navy p-2 text-navy-foreground"
     >
       <div className="grid md:grid-cols-[280px_1fr] lg:grid-cols-[320px_1fr]">
-        <div className="relative min-w-0 aspect-[16/9] w-full overflow-hidden bg-navy-foreground/10 md:h-full md:aspect-auto">
-          <img
-            src={course.thumbnail}
-            alt={course.title}
-            className="h-full w-full object-cover transition duration-300 hover:scale-105"
-          />
+        <div
+          aria-hidden
+          className={`relative aspect-[16/9] w-full min-w-0 overflow-hidden rounded-[22px] md:aspect-auto md:h-full md:min-h-[240px] ${coursePattern(course.slug)}`}
+        >
           <div className="absolute top-3 left-3">
-            <span className="rounded-full bg-navy/85 px-2.5 py-1 text-xs font-semibold tracking-wide text-gold backdrop-blur-xs">
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-navy shadow-sm">
               {course.category}
             </span>
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between p-6 sm:p-7">
+        <div className="flex min-w-0 flex-col justify-between p-5 sm:p-8">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-gold">
+              <span className="text-xs font-bold uppercase tracking-wider text-(--h-yel)">
                 {isComplete ? "Course Completed" : "Resume Learning"}
               </span>
               <span className="text-xs text-navy-foreground/70">{course.instructor.name}</span>
             </div>
 
-            <h2 className="mt-2 break-words text-xl font-bold tracking-tight text-white sm:text-2xl">
+            <h2 className="font-display mt-2 break-words text-[clamp(26px,3vw,38px)] font-bold leading-[1.05] text-white">
               {course.title}
             </h2>
 
             <div className="mt-2 flex items-center gap-2 text-sm text-navy-foreground/90 min-w-0">
-              <BookOpen className="h-4 w-4 shrink-0 text-gold" />
+              <BookOpen className="h-4 w-4 shrink-0 text-(--h-yel)" />
               <span className="shrink-0 font-medium text-white">
                 {isComplete ? "Review From:" : "Next Lesson:"}
               </span>
-              <span className="truncate font-semibold text-gold">
+              <span className="truncate font-semibold text-(--h-yel)">
                 {nextLessonTitle || `Lesson ${resumeLessonId}`}
               </span>
             </div>
@@ -77,7 +76,7 @@ export function ContinueLearningCard({
                 aria-label={`Progress: ${progressPercent}%`}
               >
                 <div
-                  className="h-full rounded-full bg-gold transition-all duration-500 ease-out"
+                  className="h-full rounded-full bg-(--h-yel) transition-all duration-500 ease-out"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -91,7 +90,7 @@ export function ContinueLearningCard({
             <Link
               to="/learn/$slug/$lessonId"
               params={{ slug: course.slug, lessonId: resumeLessonId }}
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-6 text-sm font-bold text-navy shadow-sm transition hover:bg-gold/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex h-12 items-center gap-2 rounded-full bg-(--h-yel) px-6 text-sm font-bold text-navy shadow-sm transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <PlayCircle className="h-5 w-5" />
               {isComplete ? "Review Course" : "Continue Learning"}
@@ -101,7 +100,7 @@ export function ContinueLearningCard({
             <Link
               to="/courses/$slug"
               params={{ slug: course.slug }}
-              className="inline-flex h-11 items-center rounded-lg border border-navy-foreground/30 px-4 text-sm font-medium text-navy-foreground transition hover:bg-navy-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex h-12 items-center rounded-full border border-white/35 px-6 text-sm font-semibold text-navy-foreground transition hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               Course Overview
             </Link>

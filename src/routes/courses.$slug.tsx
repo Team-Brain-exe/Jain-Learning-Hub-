@@ -235,7 +235,7 @@ function CourseView({ course }: { course: Course }) {
       </section>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="-mt-px grid grid-cols-2 divide-border rounded-b-xl border border-t-0 border-border bg-card shadow-card md:grid-cols-4 md:divide-x">
+        <div className="mt-6 grid grid-cols-2 divide-border rounded-[22px] border border-border bg-card shadow-card md:grid-cols-4 md:divide-x">
           {[
             [Layers, `${course.modules.length} modules`, `${total} lessons`],
             [BarChart, `${course.level} level`, course.category],

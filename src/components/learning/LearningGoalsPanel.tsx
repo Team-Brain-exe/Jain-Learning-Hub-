@@ -43,12 +43,17 @@ export function LearningGoalsPanel({
   return (
     <div
       aria-label="Personal Learning Goals and Milestones"
-      className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6"
+      className="flex flex-col rounded-[22px] border border-border bg-card p-5 shadow-card sm:p-6"
     >
-      <div className="flex items-center justify-between pb-4 border-b border-border">
+      <div className="flex items-center justify-between pb-4">
         <div className="flex items-center gap-2">
-          <Target className="h-5 w-5 text-primary" aria-hidden="true" />
-          <h2 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+          <span
+            aria-hidden="true"
+            className="grid h-9 w-9 place-items-center rounded-full bg-[oklch(0.93_0.07_152)] text-[oklch(0.42_0.13_152)]"
+          >
+            <Target className="h-4 w-4" />
+          </span>
+          <h2 className="font-display text-xl font-bold leading-tight text-navy">
             Personal Weekly Goal
           </h2>
         </div>
@@ -62,9 +67,7 @@ export function LearningGoalsPanel({
       <div className="mt-5">
         <div className="flex items-baseline justify-between">
           <div>
-            <span className="text-2xl font-extrabold text-foreground sm:text-3xl">
-              {currentProgress}
-            </span>
+            <span className="font-display text-4xl font-bold text-navy">{currentProgress}</span>
             <span className="text-sm font-medium text-muted-foreground">
               {" "}
               / {goal} lessons target
@@ -82,13 +85,13 @@ export function LearningGoalsPanel({
           aria-label={`Weekly Goal: ${goalPercent}%`}
         >
           <div
-            className="h-full rounded-full bg-primary transition-all duration-300"
+            className="h-full rounded-full bg-[oklch(0.72_0.17_152)] transition-all duration-300"
             style={{ width: `${goalPercent}%` }}
           />
         </div>
 
         {/* Goal adjustment controls */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/60">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-1">
           <span className="text-xs text-muted-foreground">Adjust weekly target:</span>
           <div className="flex flex-wrap items-center gap-1.5">
             {[3, 5, 8, 12].map((preset) => (
@@ -96,9 +99,9 @@ export function LearningGoalsPanel({
                 key={preset}
                 type="button"
                 onClick={() => handleUpdateGoal(preset)}
-                className={`min-h-8 min-w-8 rounded px-2.5 py-1 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`min-h-8 min-w-8 rounded-full px-3 py-1 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   goal === preset
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-navy text-navy-foreground"
                     : "bg-muted text-muted-foreground hover:bg-muted/80"
                 }`}
                 aria-label={`Set target to ${preset} lessons`}
@@ -106,7 +109,7 @@ export function LearningGoalsPanel({
                 {preset}
               </button>
             ))}
-            <div className="flex items-center ml-1 border border-border rounded">
+            <div className="ml-1 flex items-center rounded-full border border-border">
               <button
                 type="button"
                 onClick={() => handleUpdateGoal(goal - 1)}
@@ -136,17 +139,15 @@ export function LearningGoalsPanel({
       </div>
 
       {/* Next Milestone / Certificate Section */}
-      <div className="mt-6 pt-5 border-t border-border space-y-3">
+      <div className="mt-6 space-y-3">
         <div className="flex items-center gap-2">
           <Flag className="h-4 w-4 text-amber-600" />
           <h3 className="text-sm font-bold text-foreground">Next Milestone</h3>
         </div>
 
         {nextMilestone ? (
-          <div className="rounded-xl bg-muted/50 p-3.5 border border-border/70">
-            <p className="text-xs font-semibold text-primary truncate">
-              {nextMilestone.courseTitle}
-            </p>
+          <div className="rounded-2xl bg-[oklch(0.95_0.07_95)] p-4">
+            <p className="truncate text-sm font-bold text-navy">{nextMilestone.courseTitle}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {nextMilestone.remainingLessons === 0
                 ? "Course finished! Certificate unlocked."
@@ -165,17 +166,17 @@ export function LearningGoalsPanel({
         <div className="pt-2">
           <Link
             to="/certificates"
-            className="group flex items-center justify-between rounded-xl border border-border bg-gradient-to-r from-card to-secondary/30 p-3 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="group flex items-center justify-between rounded-full bg-navy py-3 pl-4 pr-3 text-xs font-semibold text-navy-foreground transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <div className="flex items-center gap-2">
-              <Award className="h-4 w-4 text-amber-600 shrink-0" />
+              <Award className="h-4 w-4 shrink-0 text-(--color-gold)" />
               <span>
                 {completedCoursesCount > 0
                   ? `View ${completedCoursesCount} Certificate${completedCoursesCount > 1 ? "s" : ""}`
                   : "Certificates Directory"}
               </span>
             </div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
       </div>
