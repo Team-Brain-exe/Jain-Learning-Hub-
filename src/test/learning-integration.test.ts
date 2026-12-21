@@ -1,3 +1,4 @@
+
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   fetchCourses,
@@ -151,6 +152,7 @@ describe("Phase 2: Courses, enrollment and learning integration", () => {
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
         }
+
         if (String(url).includes("/api/courses")) {
           return new Response(
             JSON.stringify([
@@ -171,6 +173,7 @@ describe("Phase 2: Courses, enrollment and learning integration", () => {
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
         }
+
         return new Response("Not found", { status: 404 });
       });
 
@@ -289,8 +292,16 @@ describe("Phase 2: Courses, enrollment and learning integration", () => {
         );
       });
 
-      const res = await submitQuizAttempt("quiz-01", { "q-1": 0 });
-      expect(requestBody.answers).toEqual({ "q-1": 0 });
+      const answers = [
+        {
+          question_id: "q-1",
+          selected_option_index: 0,
+        },
+      ];
+
+      const res = await submitQuizAttempt("quiz-01", answers);
+
+      expect(requestBody.answers).toEqual(answers);
       expect(res.passed).toBe(true);
       expect(res.score_percentage).toBe(100);
     });

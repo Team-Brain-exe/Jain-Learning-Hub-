@@ -1,5 +1,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
 
 import { ConsentForm } from "@/components/consent/ConsentForm";
 import { UploadPermissionBadge } from "@/components/consent/UploadPermissionBadge";
@@ -313,12 +314,13 @@ export function StudentPermissionStatus() {
               Please sign in with your backend student account to submit
               requests. Demo sign-in does not support API submissions.
             </p>
-            <a
-              href="/login"
+            <Link
+              to="/login"
+              search={{ review: undefined }}
               className="mt-3 inline-block text-sm font-medium text-primary underline"
             >
               Go to sign in
-            </a>
+            </Link>
           </div>
         )}
 
