@@ -201,8 +201,11 @@ def test_my_courses_revision_resubmission_and_certificates(client, auth_headers)
     assert patched["review_remarks"] == "Attach revised video and expand lesson."
     revised_lesson_id = patched["modules"][0]["lessons"][0]["id"]
 
-    # 5. Student resubmits -> Faculty approves & publishes
-    resub = client.post(f"/api/courses/{c_id}/resubmit", headers=auth_headers["student_creator"])
+        # 5. Student resubmits -> Faculty approves
+    resub = client.post(
+        f"/api/courses/{c_id}/resubmit",
+        headers=auth_headers["student_creator"]
+    )
     assert resub.status_code == 200
     assert resub.json()["status"] == "FACULTY_REVIEW"
 
@@ -212,7 +215,15 @@ def test_my_courses_revision_resubmission_and_certificates(client, auth_headers)
         headers=auth_headers["fac_reviewer"],
     )
     assert app_dec.status_code == 200
-    assert app_dec.json()["status"] == "PUBLISHED"
+    assert app_dec.json()["status"] == "APPROVED"
+
+    # Student explicitly publishes the approved course
+    publish_res = client.post(
+        f"/api/courses/{c_id}/publish",
+        headers=auth_headers["student_creator"],
+    )
+    assert publish_res.status_code == 200, publish_res.text
+    assert publish_res.json()["status"] == "PUBLISHED"
 
     # 6. Learner enrolls, completes revised lesson, passes quiz -> Completion + Peer Educator certs
     assert client.post(f"/api/courses/{c_id}/enroll", headers=auth_headers["learner_101"]).status_code == 201

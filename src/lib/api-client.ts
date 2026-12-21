@@ -514,6 +514,71 @@ export function createUploadPermission(payload: UploadPermissionRequest) {
   });
 }
 
+export interface ProposalDocumentResponse {
+  id: string;
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+  created_at?: string;
+}
+
+export function uploadProposalDocuments(permissionId: string, files: File[]) {
+  const formData = new FormData();
+  files.forEach((file) => formData.append("files", file));
+
+  return apiRequest<{ message: string; documents: ProposalDocumentResponse[] }>(
+    `/api/upload-permissions/${encodeURIComponent(permissionId)}/documents`,
+    {
+      method: "POST",
+      body: formData,
+    },
+  );
+}
+export function fetchProposalDocuments(permissionId: string) {
+  return apiRequest<ProposalDocumentResponse[]>(
+    `/api/upload-permissions/${encodeURIComponent(permissionId)}/documents`,
+    { method: "GET" },
+  );
+}
+
+export async function downloadProposalDocument(
+  permissionId: string,
+  documentId: string,
+): Promise<Blob> {
+  const token = getStoredToken();
+  const headers = new Headers();
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/upload-permissions/${encodeURIComponent(permissionId)}/documents/${encodeURIComponent(documentId)}`,
+    { method: "GET", headers },
+  );
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+
+    try {
+      const data: unknown = await response.json();
+      if (data && typeof data === "object" && "detail" in data &&
+          typeof data.detail === "string") {
+        message = data.detail;
+      }
+    } catch {
+      // Use the default error message.
+    }
+
+    if (response.status === 401 && token) {
+      setStoredToken(null);
+    }
+
+    throw new ApiError(response.status, message);
+  }
+
+  return response.blob();
+}
 export function fetchMyUploadPermissions() {
   return apiRequest<UploadPermissionResponse[]>("/api/upload-permissions/me", {
     method: "GET",
@@ -562,6 +627,15 @@ export function submitCourseForReview(
     {
       method: "POST",
       ...(payload ? { body: JSON.stringify(payload) } : {}),
+    },
+  );
+}
+
+export function publishBackendCourse(courseId: string) {
+  return apiRequest<BackendCourse>(
+    `/api/courses/${encodeURIComponent(courseId)}/publish`,
+    {
+      method: "POST",
     },
   );
 }
@@ -801,3 +875,5 @@ export function fetchMediaAsset(assetId: string) {
 export function resolveMediaUrl(url: string) {
   return new URL(url, API_BASE_URL + "/").toString();
 }
+
+

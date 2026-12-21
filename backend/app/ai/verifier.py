@@ -32,8 +32,12 @@ class ContentVerifier:
         """
         claims: List[Tuple[str, ContentSegment]] = []
         for segment in segments:
-            # Skip error placeholders or empty notices
-            if segment.text.startswith("[ERROR") or segment.text.startswith("[Extraction"):
+            # Skip error placeholders, extraction failures, or unextracted media notices
+            if (
+                segment.text.startswith("[ERROR")
+                or segment.text.startswith("[Extraction")
+                or segment.text.startswith("[Media Asset:")
+            ):
                 continue
 
             # Split paragraph into sentences

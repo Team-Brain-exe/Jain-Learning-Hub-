@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.database import Base, get_db
 from app.main import app as fastapi_app
+import app.models.permission_proposal_document
 import app.models.upload_permission
 import app.models.user
 import app.models.course
@@ -216,3 +217,4 @@ def mock_faculty_email_notifications(monkeypatch, request):
         "send_faculty_upload_request_notification",
         staticmethod(fake_send),
     )
+

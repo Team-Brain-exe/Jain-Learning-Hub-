@@ -17,6 +17,7 @@ import { useMyUploadPermissions } from "@/hooks/use-my-upload-permissions";
 import {
   createBackendCourse,
   fetchMyCreatedCourses,
+  publishBackendCourse,
   type BackendCourse,
 } from "@/lib/api-client";
 
@@ -66,7 +67,7 @@ const groups: { title: string; statuses: Status[] }[] = [
 function Studio() {
   const { role, token } = useAuth();
 
-  if (role === "learner" && token) {
+  if (token) {
     return <BackendStudio />;
   }
 
@@ -223,6 +224,7 @@ function BackendStudio() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [permissionId, setPermissionId] = useState("");
@@ -318,6 +320,7 @@ function BackendStudio() {
       SUBMITTED: "Submitted",
       AI_PROCESSING: "AI processing",
       FACULTY_REVIEW: "Faculty review",
+      APPROVED: "Approved — ready to publish",
       REVISION_REQUESTED: "Revision requested",
       REJECTED: "Rejected",
       PUBLISHED: "Published",
@@ -327,7 +330,7 @@ function BackendStudio() {
   }
 
   function statusClass(status: string) {
-    if (status === "PUBLISHED") {
+    if (status === "PUBLISHED" || status === "APPROVED") {
       return "border-success/30 bg-success/10 text-success";
     }
 
@@ -347,6 +350,33 @@ function BackendStudio() {
     }
 
     return "border-border bg-secondary text-secondary-foreground";
+  }
+
+  async function publishCourse(courseId: string) {
+    if (publishingId) return;
+
+    const confirmed = window.confirm(
+      "Publish this faculty-approved course? It will become visible in the course catalog.",
+    );
+    if (!confirmed) return;
+
+    setPublishingId(courseId);
+
+    try {
+      const published = await publishBackendCourse(courseId);
+      setCourses((current) =>
+        current.map((course) =>
+          course.id === courseId ? published : course,
+        ),
+      );
+      toast.success("Course published successfully.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Unable to publish the course.",
+      );
+    } finally {
+      setPublishingId(null);
+    }
   }
 
   return (
@@ -594,6 +624,17 @@ function BackendStudio() {
                 >
                   {statusText(course.status)}
                 </span>
+
+                {course.status === "APPROVED" && (
+                  <button
+                    type="button"
+                    className={btn}
+                    onClick={() => void publishCourse(course.id)}
+                    disabled={publishingId !== null}
+                  >
+                    {publishingId === course.id ? "Publishing..." : "Publish course"}
+                  </button>
+                )}
 
                 <Link
                   to="/creator/$id"
