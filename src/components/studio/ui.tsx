@@ -49,9 +49,9 @@ export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: st
 export function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user } = useAuth();
   if (!user)
-    return <Blocked title="Sign in required" body="Please sign in to continue."><Link to="/login" className={btn}>Sign in</Link></Blocked>;
+    return <Blocked title="Sign in required" body="Please sign in to continue."><Link to="/login" search={{ review: undefined }} className={btn}>Sign in</Link></Blocked>;
   if (!roles.includes(user.role))
-    return <Blocked title="You don't have access to this page" body={`This area is for: ${roles.join(" / ")}. You are signed in as ${user.role}.`}><Link to="/login" className={btnOutline}>Switch demo account</Link></Blocked>;
+    return <Blocked title="You don't have access to this page" body={`This area is for: ${roles.join(" / ")}. You are signed in as ${user.role}.`}><Link to="/login" search={{ review: undefined }} className={btnOutline}>Switch demo account</Link></Blocked>;
   return <>{children}</>;
 }
 
@@ -65,7 +65,7 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
 export function RequireCreatorAccess({ children }: { children: ReactNode }) {
   const { user, role, token, isSignedIn, isRestoring } = useAuth();
   const shouldCheckPermissions =
-    !isRestoring && isSignedIn && Boolean(token);
+    !isRestoring && isSignedIn && Boolean(token) && role === "learner";
   const { items, loading, error, retry } = useMyUploadPermissions(
     shouldCheckPermissions,
   );

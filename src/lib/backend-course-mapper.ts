@@ -22,6 +22,7 @@ export function mapBackendCourse(course: BackendCourse): Course {
       lessons: [...(module.lessons ?? [])]
         .sort((a, b) => a.order_index - b.order_index)
         .map((lesson) => ({
+          backendId: lesson.id,
           title: lesson.title,
           minutes: lesson.duration_minutes || 0,
           kind: "reading" as const,
@@ -30,6 +31,7 @@ export function mapBackendCourse(course: BackendCourse): Course {
     }));
 
   return {
+    backendId: course.id,
     slug: course.slug,
     title: course.title,
     category: course.category,

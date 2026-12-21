@@ -12,6 +12,7 @@ export interface LessonResource { title: string; url: string }
 export interface Lesson {
   title: string;
   minutes: number;
+  backendId?: string | undefined;
   /** Optional real content (set for creator-published courses). */
   kind?: "video" | "reading" | "quiz" | undefined;
   description?: string | undefined;
@@ -22,6 +23,8 @@ export interface Lesson {
 }
 export interface Module { title: string; lessons: Lesson[] }
 export interface Course {
+  /** Backend UUID; absent for local/demo courses. */
+  backendId?: string;
   slug: string;
   title: string;
   category: string;

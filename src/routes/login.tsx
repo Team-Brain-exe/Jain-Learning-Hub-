@@ -18,7 +18,7 @@ export const Route = createFileRoute("/login")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>) => ({ review: typeof search.review === "string" ? search.review : undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({ review: typeof search["review"] === "string" ? search["review"] : undefined }),
   component: Login,
 });
 
