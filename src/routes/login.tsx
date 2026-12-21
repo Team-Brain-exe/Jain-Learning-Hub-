@@ -24,7 +24,7 @@ export const Route = createFileRoute("/login")({
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&display=swap" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>) => ({ review: typeof search.review === "string" ? search.review : undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({ review: typeof search["review"] === "string" ? search["review"] : undefined }),
   component: Login,
 });
 

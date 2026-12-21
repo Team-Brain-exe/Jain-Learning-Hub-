@@ -140,10 +140,16 @@ function Register() {
             </button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link to="/login" className="font-semibold text-primary hover:underline">Sign In</Link>
-          </p>
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          Already have an account?{" "}
+          <Link
+            to="/login"
+            search={{ review: undefined }}
+            className="font-semibold text-primary hover:underline"
+          >
+            Sign In
+          </Link>
+        </p>
 
           <p className="mt-6 flex items-center justify-center gap-1.5 rounded-full bg-(--h-blue-xl) px-4 py-2.5 text-center text-xs font-medium text-navy">
             <ShieldCheck className="h-4 w-4 text-primary" aria-hidden />

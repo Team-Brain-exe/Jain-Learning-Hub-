@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
   Award,
   BookOpen,
@@ -11,7 +12,13 @@ import {
   UserRound,
 } from "lucide-react";
 import { courseProgress, flattenLessons, resumeLessonId, type Course } from "@/data/courses";
-import { useLearner } from "@/hooks/use-enrollment";
+import {
+  syncCourseProgressFromApi,
+  syncEnrollmentsFromApi,
+  useLearner,
+} from "@/hooks/use-enrollment";
+import { fetchCourses, getStoredToken } from "@/lib/api-client";
+import { mapBackendCourse } from "@/lib/backend-course-mapper";
 import { useAllCourses } from "@/data/platform";
 import { useAuth } from "@/hooks/use-auth";
 import { findNextMilestone } from "@/data/learning";
@@ -135,8 +142,65 @@ function QuickLinks({ hasEnrollments }: { hasEnrollments: boolean }) {
 
 function MyLearning() {
   const s = useLearner();
-  const courses = useAllCourses();
+  const localCourses = useAllCourses();
   const { user } = useAuth();
+
+  const [backendCourses, setBackendCourses] = useState<Course[]>([]);
+  const [backendSyncing, setBackendSyncing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (user?.role !== "learner" || !getStoredToken()) {
+      setBackendCourses([]);
+      setBackendSyncing(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setBackendSyncing(true);
+
+    void (async () => {
+      try {
+        const [apiCourses, syncedSlugs] = await Promise.all([
+          fetchCourses(),
+          syncEnrollmentsFromApi(),
+        ]);
+
+        const publishedCourses = apiCourses
+          .filter((course) => course.status === "PUBLISHED")
+          .map(mapBackendCourse);
+
+        if (cancelled) return;
+
+        setBackendCourses(publishedCourses);
+
+        await Promise.all(
+          publishedCourses
+            .filter((course) => syncedSlugs.includes(course.slug))
+            .map((course) => syncCourseProgressFromApi(course)),
+        );
+      } catch (error) {
+        console.error("Unable to synchronize My Learning data:", error);
+      } finally {
+        if (!cancelled) setBackendSyncing(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role]);
+
+  const courses = Array.from(
+    new Map(
+      [...localCourses, ...backendCourses].map((course) => [
+        course.slug,
+        course,
+      ]),
+    ).values(),
+  );
 
   // Derive existing data structures safely
   const enrolledList = Array.isArray(s.enrolled) ? s.enrolled : [];

@@ -202,6 +202,7 @@ export function StudentPermissionStatus() {
 
             <Link
               to="/login"
+              search={{ review: undefined }}
               className="mt-3 inline-block text-sm font-medium text-primary underline"
             >
               Go to sign in

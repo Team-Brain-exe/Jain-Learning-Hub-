@@ -216,13 +216,13 @@ export function SiteHeader() {
                   <DropdownMenuItem asChild><Link to="/my-learning" className="cursor-pointer">My Learning</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/certificates" className="cursor-pointer">Certificates</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/profile" className="cursor-pointer">Profile</Link></DropdownMenuItem>
-                  <DropdownMenuItem asChild><Link to="/login" className="cursor-pointer">Switch demo account</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link to="/login" search={{ review: undefined }} className="cursor-pointer">Switch demo account</Link></DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => signOut()} className="cursor-pointer">Sign out</DropdownMenuItem>
                 </>
               ) : (
                 <>
-                  <DropdownMenuItem asChild><Link to="/login" className="cursor-pointer">Sign in</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link to="/login" search={{ review: undefined }} className="cursor-pointer">Sign in</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/my-learning" className="cursor-pointer">My Learning</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/become-a-creator" className="cursor-pointer">Become a Creator</Link></DropdownMenuItem>
                 </>

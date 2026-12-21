@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type SubmitHandler } from "react-hook-form";
 
 import { FieldError } from "@/components/consent/FieldError";
 import { btn, card, Field, input } from "@/components/studio/ui";
@@ -42,14 +42,12 @@ export function ConsentForm({
     handleSubmit,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<ConsentFormValues>({
+  } = useForm<ConsentFormValues, unknown, ConsentFormValues>({
     resolver: zodResolver(consentSchema),
     mode: "onTouched",
     defaultValues: {
       consent: false,
       title: "",
-      category: undefined,
-      format: undefined,
       description: "",
       facultyId: "",
     },
@@ -80,11 +78,13 @@ export function ConsentForm({
 
   const canSubmit =
     consent && !isSubmitting && !facultyLoading && faculty.length > 0;
+  const submit: SubmitHandler<ConsentFormValues> = (values) =>
+    onSubmit(values, proposalFiles);
 
   return (
     <form
       noValidate
-      onSubmit={handleSubmit((values) => onSubmit(values, proposalFiles))}
+      onSubmit={handleSubmit(submit)}
       className={`${card} space-y-5`}
     >
       <div>
@@ -320,5 +320,3 @@ export function ConsentForm({
     </form>
   );
 }
-
-

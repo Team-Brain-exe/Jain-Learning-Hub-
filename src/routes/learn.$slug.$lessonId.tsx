@@ -21,23 +21,33 @@ import {
 } from "@/data/courses";
 import { allCourses, findCourse, getQuiz, usePlatform } from "@/data/platform";
 import { LessonVideo } from "@/components/courses/LessonVideo";
-import { setLessonComplete, useLearner, visitLesson } from "@/hooks/use-enrollment";
+import {
+  setLessonComplete,
+  syncCourseProgressFromApi,
+  useLearner,
+  visitLesson,
+} from "@/hooks/use-enrollment";
 import { useAuth } from "@/hooks/use-auth";
 import { PlayerTopBar } from "@/components/player/PlayerTopBar";
 import { CourseContent } from "@/components/player/CourseContent";
 import { NotesPanel } from "@/components/player/NotesPanel";
 import { QaPanel } from "@/components/player/QaPanel";
+import { fetchCourses, getStoredToken } from "@/lib/api-client";
+import { mapBackendCourse } from "@/lib/backend-course-mapper";
 
 export const Route = createFileRoute("/learn/$slug/$lessonId")({
   loader: ({ params }) => {
     const course = findCourse(params.slug);
-    const lesson = course && flattenLessons(course).find((l) => l.id === params.lessonId);
-    if (!course || !lesson) {
+    if (!course)
+      return { course: null as Course | null, lesson: null as FlatLesson | null };
+
+    const lesson = flattenLessons(course).find((l) => l.id === params.lessonId);
+    if (!lesson) {
       if (typeof window === "undefined")
         return { course: null as Course | null, lesson: null as FlatLesson | null };
       throw notFound();
     }
-    return { course: course as Course | null, lesson: lesson as FlatLesson | null };
+    return { course, lesson };
   },
   head: ({ loaderData }) => ({
     meta:
@@ -133,9 +143,70 @@ function LessonPage() {
   const data = Route.useLoaderData();
   const { slug, lessonId } = Route.useParams();
   const state = usePlatform();
-  const course = data.course ?? allCourses(state).find((c) => c.slug === slug);
-  const lesson =
-    data.lesson ?? (course ? flattenLessons(course).find((l) => l.id === lessonId) : undefined);
+  const { user } = useAuth();
+  const [backendCourse, setBackendCourse] = useState<Course | null>(null);
+  const [backendLoading, setBackendLoading] = useState(
+    user?.role === "learner" && Boolean(getStoredToken()),
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (user?.role !== "learner" || !getStoredToken()) {
+      setBackendCourse(null);
+      setBackendLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setBackendLoading(true);
+
+    void fetchCourses()
+      .then(async (apiCourses) => {
+        const match = apiCourses.find(
+          (item) => item.slug === slug && item.status === "PUBLISHED",
+        );
+
+        if (!match) return;
+
+        const mappedCourse = mapBackendCourse(match);
+        if (cancelled) return;
+
+        setBackendCourse(mappedCourse);
+
+        try {
+          await syncCourseProgressFromApi(mappedCourse);
+        } catch (error) {
+          console.error("Unable to synchronize lesson progress:", error);
+        }
+      })
+      .catch((error) => {
+        console.error("Unable to load the published backend course:", error);
+      })
+      .finally(() => {
+        if (!cancelled) setBackendLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, user?.role]);
+
+  const localCourse = data.course ?? allCourses(state).find((course) => course.slug === slug);
+  const course = backendCourse ?? localCourse;
+  const lesson = backendCourse
+    ? flattenLessons(backendCourse).find((item) => item.id === lessonId)
+    : data.lesson ??
+      (course ? flattenLessons(course).find((item) => item.id === lessonId) : undefined);
+
+  if (!course && backendLoading)
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <p className="text-sm text-muted-foreground">Loading your lesson...</p>
+      </div>
+    );
+
   if (!course || !lesson)
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
@@ -159,7 +230,7 @@ const TABS: { id: Tab; label: string; mobileOnly?: boolean }[] = [
 ];
 
 export function LessonView({ course, lesson }: { course: Course; lesson: FlatLesson }) {
-  const hasQuiz = !!getQuiz(course.slug, usePlatform());
+  const hasQuiz = !!getQuiz(course.slug, usePlatform()) || Boolean(course.backendId);
   const navigate = useNavigate();
   const state = useLearner();
   const { user } = useAuth();
@@ -183,7 +254,11 @@ export function LessonView({ course, lesson }: { course: Course; lesson: FlatLes
   const go = (id: string) =>
     navigate({ to: "/learn/$slug/$lessonId", params: { slug: course.slug, lessonId: id } });
   const toggleDone = () => {
-    setLessonComplete(course.slug, lesson.id, !isDone);
+    if (lesson.backendId) {
+      setLessonComplete(course.slug, lesson.id, !isDone, lesson.backendId);
+    } else {
+      setLessonComplete(course.slug, lesson.id, !isDone);
+    }
     if (!isDone)
       toast.success("Lesson marked complete", {
         description: next ? `Up next: ${next.title}` : "You've reached the end of the course.",
