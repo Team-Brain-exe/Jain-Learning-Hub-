@@ -1,9 +1,8 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useAllCourses } from "@/data/platform";
 import { coursePattern, isStudentCourse } from "./course-art";
-import { useAutoplay, useInView, useMotion } from "./motion-hooks";
 
 type Mark = "done" | "wait" | "todo";
 const MARK: Record<Mark, { sym: string; cls: string; label: string }> = {
@@ -56,18 +55,10 @@ const btn =
 export function CreatorSpotlight() {
   const creators = useAllCourses().filter(isStudentCourse);
   const [stage, setStage] = useState(1);
-  // the mock card walks through the stages on its own until the visitor picks one
-  const { still } = useMotion();
-  const [playing, setPlaying] = useState(true);
-  const [held, setHeld] = useState(false);
-  const demo = useRef<HTMLDivElement>(null);
-  const visible = useInView(demo, { once: false, threshold: 0.5 });
-  const auto = playing && !held && visible && !still;
-  useAutoplay(auto, 3200, () => setStage((s) => (s + 1) % STAGES.length));
   const s = STAGES[stage]!;
 
   return (
-    <section id="creator" aria-labelledby="home-creator-title" className="px-2 pt-24 sm:px-4">
+    <section id="creator" aria-labelledby="home-creator-title" className="px-2 pt-32 sm:px-4">
       <div className="home-dots mx-auto grid max-w-[1240px] items-center gap-12 rounded-[32px] border border-border bg-(--h-blue-xl) px-6 py-11 md:px-14 md:py-[72px] lg:grid-cols-2">
         <div className="min-w-0">
           <h2
@@ -96,7 +87,7 @@ export function CreatorSpotlight() {
           </div>
           {creators.length > 0 && (
             <>
-              <p className="mb-2.5 mt-8 text-sm text-muted-foreground">Students who already did:</p>
+              <p className="mb-3 mt-10 text-sm text-muted-foreground">Students who already did:</p>
               <ul className="flex flex-wrap gap-3.5">
                 {creators.map((c) => (
                   <li key={c.slug}>
@@ -118,29 +109,15 @@ export function CreatorSpotlight() {
           )}
         </div>
 
-        <div
-          ref={demo}
-          onPointerEnter={() => setHeld(true)}
-          onPointerLeave={() => setHeld(false)}
-          onFocus={() => setHeld(true)}
-          onBlur={() => setHeld(false)}
-          className="relative flex flex-col items-center gap-6 pt-2.5"
-        >
-          <div
-            aria-hidden
-            className="absolute left-1/2 top-2.5 h-[390px] w-[min(380px,90%)] -translate-x-1/2"
-          >
-            <span className="absolute inset-0 translate-x-[26px] translate-y-2.5 rotate-[7deg] rounded-[24px] bg-(--h-lav)" />
-            <span className="absolute inset-0 -translate-x-[22px] translate-y-1 -rotate-[5deg] rounded-[24px] bg-(--h-yel)" />
-          </div>
+        <div className="relative flex flex-col items-center gap-6 pt-2.5">
           <article
             aria-label={`Example course at the “${s.label}” stage`}
-            aria-live={auto ? "off" : "polite"}
-            className="relative w-[min(380px,90%)] rounded-[24px] border border-border bg-card p-3.5 pb-[22px] shadow-[0_30px_70px_oklch(0.3_0.08_258/0.18)]"
+            aria-live="polite"
+            className="relative w-[min(380px,90%)] rounded-[24px] border border-border bg-card p-3.5 pb-[22px] shadow-[0_12px_32px_oklch(0.3_0.08_258/0.1)]"
           >
             <div aria-hidden className={`relative h-[130px] rounded-[14px] ${s.cover}`}>
               {stage === 2 && (
-                <span className="home-stamp font-display absolute -bottom-4 right-3.5 -rotate-[8deg] rounded-xl border-[3px] border-(--h-grn-d) bg-card px-4 py-2 text-sm font-extrabold uppercase tracking-[0.04em] text-[oklch(0.45_0.14_152)]">
+                <span className="font-display absolute -bottom-4 right-3.5 rounded-xl border-[3px] border-(--h-grn-d) bg-card px-4 py-2 text-sm font-extrabold uppercase tracking-[0.04em] text-[oklch(0.45_0.14_152)]">
                   Faculty reviewed
                 </span>
               )}
@@ -181,10 +158,7 @@ export function CreatorSpotlight() {
                 key={st.label}
                 type="button"
                 aria-pressed={i === stage}
-                onClick={() => {
-                  setPlaying(false);
-                  setStage(i);
-                }}
+                onClick={() => setStage(i)}
                 className={`h-[38px] rounded-full px-4 text-sm font-medium transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary ${i === stage ? "bg-primary text-primary-foreground" : "hover:bg-(--h-blue-xl)"}`}
               >
                 <span className="font-normal tabular-nums">{i + 1}</span> {st.label}

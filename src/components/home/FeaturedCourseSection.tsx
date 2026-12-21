@@ -1,9 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAllCourses } from "@/data/platform";
-import { capitalise, countWord, coursePattern, isStudentCourse } from "./course-art";
-import { useAutoplay, useInView, useMotion } from "./motion-hooks";
+import { coursePattern, isStudentCourse } from "./course-art";
 
 const arrowBtn =
   "grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-foreground transition hover:bg-(--h-blue-xl) focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary";
@@ -12,8 +11,6 @@ const arrowBtn =
  * A fanned stack of every course. One card is in front; arrows, subject pills, ←/→ keys
  * and a horizontal swipe change it; clicking a card behind brings it forward. Only the
  * front card renders a link, so keyboard focus never lands on a hidden card.
- * It auto-advances while visible and untouched; hover, focus, any interaction or the
- * pause button stops it.
  */
 export function FeaturedCourseSection() {
   const all = useAllCourses();
@@ -24,26 +21,12 @@ export function FeaturedCourseSection() {
   const step = (delta: number) =>
     setFront((f) => (((Math.min(f, Math.max(n - 1, 0)) + delta) % n) + n) % n);
 
-  // autoplay: runs only while on screen, not hovered/focused, motion allowed, and untouched
-  const { still } = useMotion();
-  const [playing, setPlaying] = useState(true);
-  const [held, setHeld] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
-  const visible = useInView(stage, { once: false, threshold: 0.4 });
-  const auto = playing && !held && visible && !still && n > 1;
-  useAutoplay(auto, 4500, () => step(1));
-
   if (n === 0) return null;
   const current = Math.min(front, n - 1);
   const go = (i: number) => setFront(((i % n) + n) % n);
-  // any deliberate interaction hands control to the visitor
-  const user = (fn: () => void) => () => {
-    setPlaying(false);
-    fn();
-  };
+  const user = (fn: () => void) => () => fn();
 
-  const faculty = all.filter((c) => !isStudentCourse(c)).length;
-  const students = n - faculty;
+  const students = all.filter(isStudentCourse).length;
   const subjects = [...new Set(all.map((c) => c.category))];
   const pills = [
     ...subjects.map((s) => ({ label: s, index: all.findIndex((c) => c.category === s) })),
@@ -66,27 +49,18 @@ export function FeaturedCourseSection() {
     <section
       id="courses"
       aria-labelledby="home-courses-title"
-      className="home-dots mt-10 pb-16 pt-24"
+      className="home-dots mt-24 pb-24 pt-28"
     >
       <div className="mx-auto max-w-[1240px] px-6 text-center">
         <h2
           id="home-courses-title"
           className="font-display mx-auto max-w-[16ch] text-[clamp(36px,4.6vw,60px)] font-bold leading-[1.02]"
         >
-          {capitalise(countWord(n))} courses. Every one taught by someone you can find on campus.
+          Taught by people you can find on campus.
         </h2>
-        <p className="mx-auto mt-4 max-w-[520px] text-[17px] text-muted-foreground">
-          {capitalise(countWord(faculty))} by faculty
-          {students > 0 && `, ${countWord(students)} by senior students and reviewed by faculty`}.
-        </p>
       </div>
 
       <div
-        ref={stage}
-        onPointerEnter={() => setHeld(true)}
-        onPointerLeave={() => setHeld(false)}
-        onFocus={() => setHeld(true)}
-        onBlur={() => setHeld(false)}
         role="region"
         aria-roledescription="carousel"
         aria-label="Courses"
@@ -94,7 +68,7 @@ export function FeaturedCourseSection() {
         onKeyDown={onKey}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
-        className="relative mt-10 h-[580px] touch-pan-y focus-visible:outline-3 focus-visible:outline-offset-[-6px] focus-visible:outline-primary sm:h-[620px]"
+        className="relative mt-12 h-[580px] touch-pan-y focus-visible:outline-3 focus-visible:outline-offset-[-6px] focus-visible:outline-primary sm:h-[620px]"
       >
         {all.map((c, i) => {
           let d = i - current;
@@ -133,7 +107,7 @@ export function FeaturedCourseSection() {
                   )}
                 </div>
                 <h3 className="font-display mt-3 text-[22px] font-bold leading-tight">{c.title}</h3>
-                <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                   {c.description}
                 </p>
                 <div className="mt-3.5 border-t border-border pt-3">
@@ -193,22 +167,11 @@ export function FeaturedCourseSection() {
         >
           <ChevronRight className="h-[18px] w-[18px]" />
         </button>
-        {!still && (
-          <button
-            type="button"
-            aria-label={playing ? "Pause automatic rotation" : "Start automatic rotation"}
-            onClick={() => setPlaying((p) => !p)}
-            className={arrowBtn}
-          >
-            {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          </button>
-        )}
       </div>
-      {/* announce changes the visitor makes, not every automatic step */}
-      <p className="sr-only" aria-live={auto ? "off" : "polite"}>
+      <p className="sr-only" aria-live="polite">
         Showing {all[current]!.title}
       </p>
-      <div className="mt-6 flex justify-center">
+      <div className="mt-10 flex justify-center">
         <Link
           to="/courses"
           className="inline-flex h-12 items-center gap-2 rounded-full border-[1.5px] border-border bg-card px-6 text-[15px] font-semibold text-foreground transition hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-primary"

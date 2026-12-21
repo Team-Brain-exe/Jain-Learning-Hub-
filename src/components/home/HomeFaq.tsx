@@ -23,15 +23,11 @@ export function HomeFaq() {
     },
     {
       q: "How are student-made courses checked?",
-      a: "Each submission goes through AI-assisted checks that flag possible accuracy or originality issues. A faculty member then reviews it and makes the final decision.",
+      a: "Automated checks flag possible accuracy or originality issues, then a faculty member reviews it and decides.",
     },
     {
       q: "Are the learning paths official programmes?",
-      a: "No. They are suggested orders for courses already on the hub. Your department’s curriculum comes first.",
-    },
-    {
-      q: "Is the term planner a timetable?",
-      a: "No. It lays each course’s length in weeks onto dates you choose, so you can see how a term might look. Nothing is booked.",
+      a: "No. They are suggestions, and the planner only maps them onto dates you pick. Nothing is booked, and your department’s curriculum comes first.",
     },
     {
       q: "Can I create a course?",
@@ -40,7 +36,7 @@ export function HomeFaq() {
   ];
 
   return (
-    <section aria-labelledby="home-faq-title" className="mx-auto max-w-[860px] px-6 pb-16 pt-28">
+    <section aria-labelledby="home-faq-title" className="mx-auto max-w-[860px] px-6 pt-32">
       <h2
         id="home-faq-title"
         className="font-display text-center text-[clamp(34px,4.4vw,56px)] font-bold leading-[1.02]"
@@ -51,7 +47,7 @@ export function HomeFaq() {
         type="single"
         collapsible
         defaultValue="faq-0"
-        className="mt-9 flex flex-col gap-2.5"
+        className="mt-12 flex flex-col gap-3"
       >
         {faqs.map((f, i) => (
           <AccordionItem

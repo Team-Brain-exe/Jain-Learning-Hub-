@@ -26,7 +26,7 @@ export const useMotion = () => useContext(MotionCtx);
 
 export function useInView<T extends Element>(
   ref: RefObject<T | null>,
-  { once = true, threshold = 0.2 } = {},
+  { once = true, threshold = 0.2, rootMargin = "0px" } = {},
 ) {
   const [inView, setInView] = useState(false);
   useEffect(() => {
@@ -39,11 +39,11 @@ export function useInView<T extends Element>(
           if (once) io.disconnect();
         } else if (!once) setInView(false);
       },
-      { threshold },
+      { threshold, rootMargin },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [ref, once, threshold]);
+  }, [ref, once, threshold, rootMargin]);
   return inView;
 }
 

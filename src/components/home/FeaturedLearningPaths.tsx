@@ -11,8 +11,9 @@ import {
   resolvePath,
 } from "@/data/learning-paths";
 import { courseAccent } from "./course-art";
+import { useInView } from "./motion-hooks";
 
-// FullCalendar only loads in the browser, after the page has mounted.
+// FullCalendar (~57 KB gzipped) only downloads once the planner is about a screen away.
 const TermCalendar = lazy(() => import("./TermCalendar"));
 
 const navBtn =
@@ -32,6 +33,8 @@ export function FeaturedLearningPaths() {
   const [start, setStart] = useState<string | null>(null);
   const [today, setToday] = useState<string | null>(null);
   const calRef = useRef<FullCalendar>(null);
+  const calBox = useRef<HTMLDivElement>(null);
+  const near = useInView(calBox, { threshold: 0, rootMargin: "800px 0px" });
 
   useEffect(() => {
     const now = new Date();
@@ -57,7 +60,7 @@ export function FeaturedLearningPaths() {
     <section
       id="paths"
       aria-labelledby="home-planner-title"
-      className="scroll-mt-24 bg-linear-to-b from-background to-(--h-blue-xl) pb-28 pt-10"
+      className="scroll-mt-24 bg-linear-to-b from-background to-(--h-blue-xl) pb-32 pt-32"
     >
       <div className="mx-auto max-w-[1240px] px-6">
         <div className="flex flex-wrap items-end justify-between gap-6">
@@ -69,9 +72,7 @@ export function FeaturedLearningPaths() {
               Plan your term.
             </h2>
             <p className="mt-3.5 text-[17px] leading-relaxed text-muted-foreground">
-              Pick a suggested path and a start date. The calendar lays each course over its real
-              number of weeks. Your plan, not a university timetable; paths are suggestions, not
-              official programmes.
+              Pick a path and a start date to see how your term could look.
             </p>
           </div>
           <div className="flex flex-wrap items-stretch gap-3">
@@ -100,7 +101,7 @@ export function FeaturedLearningPaths() {
         <div
           role="group"
           aria-label="Choose a learning path"
-          className="mt-7 inline-flex flex-wrap gap-1 rounded-[28px] border border-border bg-card p-1.5"
+          className="mt-10 inline-flex flex-wrap gap-1 rounded-[28px] border border-border bg-card p-1.5"
         >
           {paths.map((p) => {
             const on = p.id === path.id;
@@ -120,9 +121,9 @@ export function FeaturedLearningPaths() {
             );
           })}
         </div>
-        <p className="mt-3.5 max-w-[720px] text-base leading-relaxed">{path.outcome}</p>
+        <p className="mt-4 max-w-[720px] text-base leading-relaxed">{path.outcome}</p>
 
-        <ol className="mt-5 flex flex-col gap-1.5 md:flex-row">
+        <ol className="mt-6 flex flex-col gap-2.5 md:flex-row">
           {path.courses.map((c, i) => (
             <li key={c.slug} className="min-w-0" style={{ flex: `${c.weeks} 1 0` }}>
               <Link
@@ -153,7 +154,7 @@ export function FeaturedLearningPaths() {
           ))}
         </ol>
 
-        <div className="mt-5 rounded-[22px] border border-border bg-card p-4 sm:p-[26px]">
+        <div className="mt-6 rounded-[22px] border border-border bg-card p-4 sm:p-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="flex flex-wrap items-center gap-x-[18px] gap-y-2 text-[13px] font-semibold">
               {path.courses.map((c) => (
@@ -166,9 +167,7 @@ export function FeaturedLearningPaths() {
                   {c.title}
                 </span>
               ))}
-              <span className="font-normal text-muted-foreground">
-                · each tile is a day · {total} weeks in all
-              </span>
+              <span className="font-normal text-muted-foreground">· {total} weeks</span>
             </p>
             <div className="flex gap-1.5">
               <button
@@ -189,10 +188,9 @@ export function FeaturedLearningPaths() {
               </button>
             </div>
           </div>
-          <div className="home-cal min-h-[300px]" style={colourVars}>
-            {plan && today ? (
+          <div ref={calBox} className="home-cal min-h-[300px]" style={colourVars}>
+            {plan && today && near ? (
               <Suspense fallback={<CalendarSkeleton />}>
-                {/* re-mounting on change replays the tile pop-in */}
                 <TermCalendar
                   key={`${path.id}-${start}`}
                   ref={calRef}
@@ -212,5 +210,5 @@ export function FeaturedLearningPaths() {
 }
 
 function CalendarSkeleton() {
-  return <div aria-hidden className="h-[300px] animate-pulse rounded-2xl bg-(--h-blue-xl)" />;
+  return <div aria-hidden className="h-[300px] rounded-2xl bg-(--h-blue-xl)" />;
 }
