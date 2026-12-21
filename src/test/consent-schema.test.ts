@@ -11,7 +11,6 @@ const valid: ConsentFormValues = {
   category: "Academic",
   format: "video",
   description: "A 20 minute beginner walkthrough of containers and images.",
-  facultyId: "fac_cs_01",
   consent: true,
 };
 
@@ -31,15 +30,6 @@ describe("consentSchema", () => {
   it("accepts valid input", () => {
     expect(consentSchema.safeParse(valid).success).toBe(true);
   });
-
-  it.each(["", "   "])(
-    "rejects an empty faculty ID %j with the exact message",
-    (facultyId) => {
-      expect(errorFor({ facultyId }, "facultyId")).toBe(
-        consentMessages.facultyId,
-      );
-    },
-  );
 
   it.each(["", "abc", "   abcd   "])(
     "rejects title %j with the exact message",

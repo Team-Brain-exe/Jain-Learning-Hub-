@@ -1,11 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type SubmitHandler } from "react-hook-form";
 
 import { FieldError } from "@/components/consent/FieldError";
 import { btn, card, Field, input } from "@/components/studio/ui";
 import type { ContentFormat } from "@/data/upload-permissions";
-import type { FacultyDirectoryItem } from "@/lib/api-client";
 import {
   CONSENT_CATEGORIES,
   CONSENT_FORMATS,
@@ -26,12 +25,8 @@ type FieldName = keyof ConsentFormValues;
 
 export function ConsentForm({
   onSubmit,
-  faculty,
-  facultyLoading = false,
 }: {
   onSubmit: (values: ConsentFormValues, files: File[]) => void | Promise<void>;
-  faculty: FacultyDirectoryItem[];
-  facultyLoading?: boolean;
 }) {
   const uid = useId();
   const [proposalFiles, setProposalFiles] = useState<File[]>([]);
@@ -42,16 +37,13 @@ export function ConsentForm({
     handleSubmit,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<ConsentFormValues>({
+  } = useForm<ConsentFormValues, unknown, ConsentFormValues>({
     resolver: zodResolver(consentSchema),
     mode: "onTouched",
     defaultValues: {
       consent: false,
       title: "",
-      category: undefined,
-      format: undefined,
       description: "",
-      facultyId: "",
     },
   });
 
@@ -75,18 +67,16 @@ export function ConsentForm({
   const category = a11y("category");
   const format = a11y("format");
   const description = a11y("description");
-  const facultyId = a11y("facultyId");
   const consentA = a11y("consent");
 
-  const canSubmit =
-    consent && !isSubmitting && !facultyLoading && faculty.length > 0;
+  const canSubmit = consent && !isSubmitting;
+
+  const submitForm: SubmitHandler<ConsentFormValues> = async (values) => {
+    await onSubmit(values, proposalFiles);
+  };
 
   return (
-    <form
-      noValidate
-      onSubmit={handleSubmit((values) => onSubmit(values, proposalFiles))}
-      className={`${card} space-y-5`}
-    >
+    <form noValidate onSubmit={handleSubmit(submitForm)} className={`${card} space-y-5`}>
       <div>
         <Field label="Content title">
           <input
@@ -120,10 +110,7 @@ export function ConsentForm({
               ))}
             </select>
           </Field>
-          <FieldError
-            id={category.errorId}
-            message={errors.category?.message}
-          />
+          <FieldError id={category.errorId} message={errors.category?.message} />
         </div>
 
         <div>
@@ -150,10 +137,7 @@ export function ConsentForm({
       </div>
 
       <div>
-        <Field
-          label="Description"
-          hint="What is the content about, and who is it for?"
-        >
+        <Field label="Description" hint="What is the content about, and who is it for?">
           <textarea
             id={description.id}
             rows={4}
@@ -162,45 +146,7 @@ export function ConsentForm({
             {...register("description")}
           />
         </Field>
-        <FieldError
-          id={description.errorId}
-          message={errors.description?.message}
-        />
-      </div>
-
-      <div>
-        <Field
-          label="Faculty reviewer"
-          hint="Choose an active faculty member to review this request."
-        >
-          <select
-            id={facultyId.id}
-            className={input}
-            defaultValue=""
-            disabled={facultyLoading || faculty.length === 0}
-            {...facultyId.props}
-            {...register("facultyId")}
-          >
-            <option value="" disabled>
-              {facultyLoading ? "Loading faculty..." : "Select a faculty member"}
-            </option>
-            {faculty.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.name} — {member.department}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <FieldError
-          id={facultyId.errorId}
-          message={errors.facultyId?.message}
-        />
-        {!facultyLoading && faculty.length === 0 && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            No active faculty members are currently available. Please try again
-            later.
-          </p>
-        )}
+        <FieldError id={description.errorId} message={errors.description?.message} />
       </div>
 
       <div className="space-y-3">
@@ -281,6 +227,7 @@ export function ConsentForm({
           </ul>
         )}
       </div>
+
       <div>
         <div className="flex items-start gap-3">
           <input
@@ -291,23 +238,15 @@ export function ConsentForm({
             {...register("consent")}
           />
           <label htmlFor={consentA.id} className="text-sm">
-            I confirm this content is my own (or I have the right to share it),
-            and I consent to it being reviewed by faculty and published on the
-            JAIN FET Learning Hub if approved.
+            I confirm this content is my own (or I have the right to share it), and I consent to it
+            being reviewed by faculty and published on the JAIN FET Learning Hub if approved.
           </label>
         </div>
-        <FieldError
-          id={consentA.errorId}
-          message={errors.consent?.message}
-        />
+        <FieldError id={consentA.errorId} message={errors.consent?.message} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          className={`${btn} w-full sm:w-auto`}
-          disabled={!canSubmit}
-        >
+        <button type="submit" className={`${btn} w-full sm:w-auto`} disabled={!canSubmit}>
           Request upload permission
         </button>
 
@@ -320,5 +259,3 @@ export function ConsentForm({
     </form>
   );
 }
-
-

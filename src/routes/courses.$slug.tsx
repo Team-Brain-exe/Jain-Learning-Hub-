@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { allCourses, findCourse, usePlatform } from "@/data/platform";
 import type { Course } from "@/data/courses";
 import { LevelBadge } from "@/components/courses/CourseCard";
+import { useAuth } from "@/hooks/use-auth";
 import { enroll, useEnrollments } from "@/hooks/use-enrollment";
 import { fetchCourses, getStoredToken } from "@/lib/api-client";
 import { mapBackendCourse } from "@/lib/backend-course-mapper";
@@ -41,10 +42,7 @@ export const Route = createFileRoute("/courses/$slug")({
   notFoundComponent: () => (
     <div className="mx-auto max-w-xl px-4 py-24 text-center">
       <h1 className="text-2xl font-bold">Course not found</h1>
-      <Link
-        to="/courses"
-        className="mt-4 inline-block font-semibold text-primary"
-      >
+      <Link to="/courses" className="mt-4 inline-block font-semibold text-primary">
         Browse all courses
       </Link>
     </div>
@@ -56,44 +54,47 @@ function CourseDetail() {
   const { course: loaded } = Route.useLoaderData();
   const { slug } = Route.useParams();
   const state = usePlatform();
+  const { token } = useAuth();
 
-  const localCourse =
-    loaded ?? allCourses(state).find((course) => course.slug === slug) ?? null;
+  const localCourse = loaded ?? allCourses(state).find((course) => course.slug === slug) ?? null;
 
   const [backendCourse, setBackendCourse] = useState<Course | null>(null);
-  const [backendLoading, setBackendLoading] = useState(!localCourse);
+  const [backendLoading, setBackendLoading] = useState(Boolean(token && !localCourse));
+  const [backendError, setBackendError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (localCourse) {
-      setBackendLoading(false);
-      return;
-    }
-
     let active = true;
 
-    if (!getStoredToken()) {
+    if (!token) {
       setBackendLoading(false);
+      setBackendCourse(null);
+      setBackendError(null);
+
       return () => {
         active = false;
       };
     }
 
     setBackendLoading(true);
+    setBackendError(null);
 
     fetchCourses()
       .then((courses) => {
         if (!active) return;
 
         const match = courses.find(
-          (course) =>
-            course.slug === slug &&
-            course.status.toUpperCase() === "PUBLISHED",
+          (course) => course.slug === slug && course.status.toUpperCase() === "PUBLISHED",
         );
 
         setBackendCourse(match ? mapBackendCourse(match) : null);
       })
-      .catch(() => {
-        if (active) setBackendCourse(null);
+      .catch((error: unknown) => {
+        if (!active) return;
+
+        setBackendCourse(null);
+        setBackendError(
+          error instanceof Error ? error.message : "Unable to load course details from the server.",
+        );
       })
       .finally(() => {
         if (active) setBackendLoading(false);
@@ -102,9 +103,15 @@ function CourseDetail() {
     return () => {
       active = false;
     };
-  }, [localCourse, slug]);
+  }, [slug, token]);
 
-  const course = localCourse ?? backendCourse;
+  const currentBackendCourse = backendCourse?.slug === slug ? backendCourse : null;
+
+  // Keep local course content while attaching its backend ID.
+  const course =
+    localCourse && currentBackendCourse
+      ? { ...localCourse, backendId: currentBackendCourse.backendId }
+      : (localCourse ?? currentBackendCourse);
 
   if (!course && backendLoading) {
     return (
@@ -118,33 +125,41 @@ function CourseDetail() {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <h1 className="text-2xl font-bold">Course not found</h1>
-        <Link
-          to="/courses"
-          className="mt-4 inline-block font-semibold text-primary"
-        >
+        <Link to="/courses" className="mt-4 inline-block font-semibold text-primary">
           Browse all courses
         </Link>
       </div>
     );
   }
 
-  return <CourseView course={course} />;
+  return <CourseView course={course} backendError={backendError} />;
 }
 
-function CourseView({ course }: { course: Course }) {
+function CourseView({ course, backendError }: { course: Course; backendError: string | null }) {
   const enrolled = useEnrollments().includes(course.slug);
   const [open, setOpen] = useState<number[]>([0]);
+  const [enrolling, setEnrolling] = useState(false);
 
-  const total = course.modules.reduce(
-    (count, module) => count + module.lessons.length,
-    0,
-  );
+  const total = course.modules.reduce((count, module) => count + module.lessons.length, 0);
 
-  const onEnroll = () => {
-    enroll(course.slug);
-    toast.success(`You're enrolled in ${course.title}`, {
-      description: "Demo enrollment saved on this device. Find it in My Learning.",
-    });
+  const onEnroll = async () => {
+    if (enrolling) return;
+
+    setEnrolling(true);
+
+    try {
+      await enroll(course.slug, course.backendId);
+
+      toast.success(`You're enrolled in ${course.title}`, {
+        description: getStoredToken()
+          ? "Your enrollment has been saved to your account."
+          : "Demo enrollment saved on this device. Find it in My Learning.",
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Enrollment failed. Please try again.");
+    } finally {
+      setEnrolling(false);
+    }
   };
 
   const instructorInitials = course.instructor.name
@@ -176,9 +191,7 @@ function CourseView({ course }: { course: Course }) {
               {course.title}
             </h1>
 
-            <p className="mt-4 max-w-2xl text-lg text-foreground/80">
-              {course.description}
-            </p>
+            <p className="mt-4 max-w-2xl text-lg text-foreground/80">{course.description}</p>
 
             <div className="mt-6 flex items-center gap-3">
               <span className="grid h-11 w-11 place-items-center rounded-full bg-navy text-sm font-bold text-navy-foreground">
@@ -187,13 +200,9 @@ function CourseView({ course }: { course: Course }) {
               <div>
                 <p className="text-sm">
                   Instructor:{" "}
-                  <span className="font-semibold text-primary">
-                    {course.instructor.name}
-                  </span>
+                  <span className="font-semibold text-primary">{course.instructor.name}</span>
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  {course.instructor.role}
-                </p>
+                <p className="text-xs text-muted-foreground">{course.instructor.role}</p>
               </div>
             </div>
 
@@ -209,9 +218,10 @@ function CourseView({ course }: { course: Course }) {
               ) : (
                 <button
                   onClick={onEnroll}
-                  className="inline-flex h-12 items-center rounded-md bg-primary px-8 font-semibold text-primary-foreground transition hover:bg-primary/90"
+                  disabled={enrolling || (!!getStoredToken() && !course.backendId)}
+                  className="inline-flex h-12 items-center rounded-md bg-primary px-8 font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Enroll in Course
+                  {enrolling ? "Enrolling..." : "Enroll in Course"}
                 </button>
               )}
             </div>
@@ -222,6 +232,11 @@ function CourseView({ course }: { course: Course }) {
               </span>{" "}
               already enrolled
             </p>
+            {backendError && getStoredToken() && (
+              <p role="alert" className="mt-3 text-sm text-destructive">
+                Enrollment is unavailable: {backendError}
+              </p>
+            )}
           </div>
 
           <img
@@ -244,25 +259,16 @@ function CourseView({ course }: { course: Course }) {
               course.weeks > 0 ? `${course.weeks} weeks` : "Self-paced",
               "Learn at your own pace",
             ],
-            [
-              Star,
-              course.rating ? `${course.rating} rating` : "New course",
-              course.type,
-            ],
+            [Star, course.rating ? `${course.rating} rating` : "New course", course.type],
           ].map(([Icon, title, subtitle]) => {
             const IconComponent = Icon as typeof Star;
 
             return (
-              <div
-                key={title as string}
-                className="flex items-start gap-3 p-5"
-              >
+              <div key={title as string} className="flex items-start gap-3 p-5">
                 <IconComponent className="mt-0.5 h-5 w-5 text-primary" />
                 <div>
                   <p className="font-semibold">{title as string}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {subtitle as string}
-                  </p>
+                  <p className="text-sm text-muted-foreground">{subtitle as string}</p>
                 </div>
               </div>
             );
@@ -315,9 +321,7 @@ function CourseView({ course }: { course: Course }) {
                 }
                 className="text-sm font-semibold text-primary"
               >
-                {open.length === course.modules.length
-                  ? "Collapse all"
-                  : "Expand all"}
+                {open.length === course.modules.length ? "Collapse all" : "Expand all"}
               </button>
             </div>
 
@@ -339,11 +343,7 @@ function CourseView({ course }: { course: Course }) {
                       <button
                         aria-expanded={isOpen}
                         onClick={() =>
-                          setOpen(
-                            isOpen
-                              ? open.filter((item) => item !== index)
-                              : [...open, index],
-                          )
+                          setOpen(isOpen ? open.filter((item) => item !== index) : [...open, index])
                         }
                         className="flex w-full items-center justify-between gap-4 p-5 text-left transition hover:bg-muted"
                       >
@@ -351,9 +351,7 @@ function CourseView({ course }: { course: Course }) {
                           <p className="text-xs font-semibold text-muted-foreground">
                             MODULE {index + 1}
                           </p>
-                          <p className="mt-0.5 font-semibold">
-                            {module.title}
-                          </p>
+                          <p className="mt-0.5 font-semibold">{module.title}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {module.lessons.length} lessons · {minutes} min
                           </p>
@@ -377,9 +375,7 @@ function CourseView({ course }: { course: Course }) {
                                 <PlayCircle className="h-4 w-4 text-primary" />
                                 {lesson.title}
                               </span>
-                              <span className="text-muted-foreground">
-                                {lesson.minutes} min
-                              </span>
+                              <span className="text-muted-foreground">{lesson.minutes} min</span>
                             </li>
                           ))}
                         </ul>
@@ -408,19 +404,22 @@ function CourseView({ course }: { course: Course }) {
                 to="/my-learning"
                 className="mt-5 flex h-11 items-center justify-center rounded-md bg-success text-sm font-semibold text-primary-foreground"
               >
-                Enrolled ?
+                Enrolled · Go to My Learning
               </Link>
             ) : (
               <button
                 onClick={onEnroll}
-                className="mt-5 h-11 w-full rounded-md bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                disabled={enrolling || (!!getStoredToken() && !course.backendId)}
+                className="mt-5 h-11 w-full rounded-md bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Enroll in Course
+                {enrolling ? "Enrolling..." : "Enroll in Course"}
               </button>
             )}
 
             <p className="mt-3 text-xs text-muted-foreground">
-              Demo enrollment — saved on this device only.
+              {getStoredToken()
+                ? "Your enrollment is synced with your account."
+                : "Demo enrollment — saved on this device only."}
             </p>
           </div>
 

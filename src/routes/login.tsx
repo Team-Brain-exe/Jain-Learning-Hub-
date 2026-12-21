@@ -18,7 +18,9 @@ export const Route = createFileRoute("/login")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>) => ({ review: typeof search.review === "string" ? search.review : undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    review: typeof search["review"] === "string" ? search["review"] : undefined,
+  }),
   component: Login,
 });
 
@@ -50,8 +52,11 @@ function Login() {
     try {
       const loggedInUser = await signIn(email.trim(), pw);
       toast.success(`Signed in as ${loggedInUser.name}`);
-      if (review && loggedInUser.role === "reviewer") navigate({ to: "/faculty/review/$id", params: { id: review } });
-      else navigate({ to: homeFor(loggedInUser.role) });
+      if (review && loggedInUser.role === "reviewer") {
+        navigate({ to: "/faculty/review/$id", params: { id: review } });
+      } else {
+        navigate({ to: homeFor(loggedInUser.role) });
+      }
     } catch (err: unknown) {
       const message = err instanceof ApiError ? err.message : "Failed to sign in. Please verify your credentials.";
       toast.error(message);
