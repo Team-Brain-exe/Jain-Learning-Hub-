@@ -1,3 +1,4 @@
+
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -67,7 +68,7 @@ function Register() {
       toast.error(
         error instanceof ApiError
           ? error.message
-          : "Unable to create account. Please try again."
+          : "Unable to create account. Please try again.",
       );
     } finally {
       setLoading(false);

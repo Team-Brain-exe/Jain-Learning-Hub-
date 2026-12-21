@@ -1,3 +1,4 @@
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId, useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
@@ -26,11 +27,11 @@ type FieldName = keyof ConsentFormValues;
 
 export function ConsentForm({
   onSubmit,
-  faculty,
+  faculty = [],
   facultyLoading = false,
 }: {
   onSubmit: (values: ConsentFormValues, files: File[]) => void | Promise<void>;
-  faculty: FacultyDirectoryItem[];
+  faculty?: FacultyDirectoryItem[];
   facultyLoading?: boolean;
 }) {
   const uid = useId();
@@ -76,8 +77,8 @@ export function ConsentForm({
   const facultyId = a11y("facultyId");
   const consentA = a11y("consent");
 
-  const canSubmit =
-    consent && !isSubmitting && !facultyLoading && faculty.length > 0;
+  const canSubmit = consent && !isSubmitting && !facultyLoading;
+
   const submit: SubmitHandler<ConsentFormValues> = (values) =>
     onSubmit(values, proposalFiles);
 
@@ -182,7 +183,9 @@ export function ConsentForm({
             {...register("facultyId")}
           >
             <option value="" disabled>
-              {facultyLoading ? "Loading faculty..." : "Select a faculty member"}
+              {facultyLoading
+                ? "Loading faculty..."
+                : "Select a faculty member"}
             </option>
             {faculty.map((member) => (
               <option key={member.id} value={member.id}>
@@ -232,7 +235,10 @@ export function ConsentForm({
             }
 
             const invalid = selected.find(
-              (file) => !allowed.test(file.name) || file.size > maxSize || file.size === 0,
+              (file) =>
+                !allowed.test(file.name) ||
+                file.size > maxSize ||
+                file.size === 0,
             );
 
             if (invalid) {
@@ -281,6 +287,7 @@ export function ConsentForm({
           </ul>
         )}
       </div>
+
       <div>
         <div className="flex items-start gap-3">
           <input

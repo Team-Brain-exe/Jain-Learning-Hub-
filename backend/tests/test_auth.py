@@ -1,3 +1,4 @@
+
 import jwt
 import pytest
 from datetime import datetime, timedelta, timezone
@@ -234,5 +235,36 @@ def test_me_with_expired_token_rejected(client):
         "/api/auth/me",
         headers={"Authorization": f"Bearer {expired_token}"},
     )
+
+    assert response.status_code == 401
+
+
+def test_admin_can_list_active_students(client, auth_headers):
+    response = client.get(
+        "/api/auth/admin/students",
+        headers=auth_headers["admin_user"],
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+    assert isinstance(data, list)
+    assert any(student["id"] == "student_101" for student in data)
+
+    for student in data:
+        assert set(student.keys()) == {"id", "name", "email"}
+
+
+def test_student_cannot_list_admin_students(client, auth_headers):
+    response = client.get(
+        "/api/auth/admin/students",
+        headers=auth_headers["student_101"],
+    )
+
+    assert response.status_code == 403
+
+
+def test_admin_student_list_requires_authentication(client):
+    response = client.get("/api/auth/admin/students")
 
     assert response.status_code == 401

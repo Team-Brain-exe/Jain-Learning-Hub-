@@ -1,3 +1,4 @@
+
 import { useSyncExternalStore } from "react";
 import {
   enrollInCourse,
@@ -57,7 +58,17 @@ function write(next: LearnerState) {
   listeners.forEach((listener) => listener());
 }
 
-export const enroll = (slug: string, courseId?: string) => {
+// Authenticated enrollment is saved only after backend confirmation.
+// Unauthenticated users retain local demo enrollment.
+export const enroll = async (slug: string, courseId?: string) => {
+  if (getStoredToken()) {
+    if (!courseId) {
+      throw new Error("Backend course ID is required for enrollment.");
+    }
+
+    await enrollInCourse(courseId);
+  }
+
   const state = read();
 
   write({
@@ -68,12 +79,6 @@ export const enroll = (slug: string, courseId?: string) => {
       [slug]: state.accessed[slug] ?? Date.now(),
     },
   });
-
-  if (getStoredToken()) {
-    enrollInCourse(courseId ?? slug).catch(() => {
-      // Keep the local state available if the API request fails.
-    });
-  }
 };
 
 export const setLessonComplete = (
@@ -99,7 +104,7 @@ export const setLessonComplete = (
   // Only backend lessons have UUIDs accepted by the progress endpoint.
   if (getStoredToken() && backendLessonId) {
     recordLessonProgress(backendLessonId, done).catch(() => {
-      // Keep the local state available if the API request fails.
+      // Keep local progress if the API request fails.
     });
   }
 };
@@ -136,7 +141,7 @@ export const syncEnrollmentsFromApi = async (): Promise<string[]> => {
 
     return syncedSlugs;
   } catch {
-    // Ignore network or authentication errors.
+    // Preserve existing local state if synchronization fails.
     return [];
   }
 };
@@ -166,7 +171,7 @@ export const syncCourseProgressFromApi = async (course: Course) => {
       },
     });
   } catch {
-    // Leave the existing local progress untouched if the API is unavailable.
+    // Leave existing local progress untouched if the API is unavailable.
   }
 };
 
