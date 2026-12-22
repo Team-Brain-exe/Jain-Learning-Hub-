@@ -61,6 +61,12 @@ export interface BackendModule {
   lessons: BackendLesson[];
 }
 
+export interface AdminStudent {
+  id: string;
+  name: string;
+  email: string;
+}
+
 export interface BackendCourse {
   id: string;
   creator_id: string;
@@ -287,6 +293,11 @@ export function logoutUser() {
   setStoredToken(null);
 }
 
+export function fetchAdminStudents() {
+  return apiRequest<AdminStudent[]>("/api/auth/admin/students", {
+    method: "GET",
+  });
+}
 // ----------------- PHASE 2 API METHODS -----------------
 
 export function fetchCourses(category?: string) {
@@ -355,9 +366,15 @@ export function fetchQuizAttempts(quizId: string) {
   );
 }
 
+export interface BackendQuizAnswerSubmission {
+  question_id: string;
+  selected_option_index: number;
+}
+
 export function submitQuizAttempt(
   quizId: string,
-  answers: Record<string, number>,
+
+  answers: BackendQuizAnswerSubmission[],
 ) {
   return apiRequest<BackendQuizAttempt>(
     `/api/quizzes/${encodeURIComponent(quizId)}/attempts`,
@@ -429,6 +446,39 @@ export interface FacultyDirectoryItem {
   is_active: boolean;
 }
 
+export interface FacultyVerificationRequestPayload {
+  faculty_name: string;
+  faculty_email: string;
+  department?: string;
+}
+
+export interface FacultyVerificationRequestResponse {
+  id: string;
+  faculty_name: string;
+  faculty_email: string;
+  department: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  admin_remarks?: string | null;
+  created_at: string;
+  reviewed_at?: string | null;
+}
+
+export interface AdminFacultyVerificationRequest
+  extends FacultyVerificationRequestResponse {
+  requested_by: string;
+}
+
+export interface AdminFacultyVerificationDecisionPayload {
+  decision: "APPROVED" | "REJECTED";
+  remarks?: string | null;
+}
+
+export interface AdminFacultyVerificationDecisionResponse {
+  message: string;
+  request_id: string;
+  status: "APPROVED" | "REJECTED";
+  faculty_email: string;
+}
 export interface UploadPermissionRequest {
   faculty_id: string;
   title: string;
@@ -505,6 +555,57 @@ export function fetchFacultyDirectory() {
   return apiRequest<FacultyDirectoryItem[]>("/api/faculty/directory", {
     method: "GET",
   });
+}
+
+export function createFacultyVerificationRequest(
+  payload: FacultyVerificationRequestPayload,
+) {
+  return apiRequest<FacultyVerificationRequestResponse>(
+    "/api/faculty-verification-requests",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchMyFacultyVerificationRequests() {
+  return apiRequest<FacultyVerificationRequestResponse[]>(
+    "/api/faculty-verification-requests/me",
+    { method: "GET" },
+  );
+}
+export function fetchAdminFacultyVerificationRequests(
+  status?: "PENDING" | "APPROVED" | "REJECTED",
+) {
+  const query = status
+    ? `?status_filter=${encodeURIComponent(status)}`
+    : "";
+
+  return apiRequest<AdminFacultyVerificationRequest[]>(
+    `/api/admin/faculty-verification-requests${query}`,
+    { method: "GET" },
+  );
+}
+
+export function decideFacultyVerificationRequest(
+  requestId: string,
+  payload: AdminFacultyVerificationDecisionPayload,
+) {
+  return apiRequest<AdminFacultyVerificationDecisionResponse>(
+    `/api/admin/faculty-verification-requests/${encodeURIComponent(requestId)}/decision`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function sendFacultyInvitation(permissionId: string) {
+  return apiRequest<{ message: string }>(
+    `/api/upload-permissions/${encodeURIComponent(permissionId)}/send-invitation`,
+    { method: "POST" },
+  );
 }
 
 export function createUploadPermission(payload: UploadPermissionRequest) {
@@ -671,13 +772,16 @@ export function submitFacultyPublicationDecision(
 export interface BackendCertificate {
   id: string;
   certificate_code: string;
-  course_id: string;
   recipient_id: string;
   recipient_name: string;
-  course_title: string;
   certificate_type: "COURSE_COMPLETION" | "PEER_EDUCATOR";
+  course_id: string;
+  title: string;
+  issuer_id: string;
+  is_sample: boolean;
+  verification_url: string;
+  qr_code_data: string;
   issued_at: string;
-  verification_url?: string;
 }
 
 export interface CertificateEligibility {
@@ -698,6 +802,7 @@ export interface CertificateIssuePayload {
   recipient_id: string;
   course_id: string;
   certificate_type: "COURSE_COMPLETION" | "PEER_EDUCATOR";
+  is_sample?: boolean;
 }
 
 export interface CertificatePublicVerification {

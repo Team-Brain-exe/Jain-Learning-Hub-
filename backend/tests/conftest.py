@@ -14,19 +14,22 @@ import app.models.ai_review
 import app.models.learning
 import app.models.certificate
 
+
 @pytest.fixture(scope="session")
 def test_engine():
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
-        poolclass=StaticPool
+        poolclass=StaticPool,
     )
     Base.metadata.create_all(bind=engine)
     return engine
 
+
 @pytest.fixture(scope="session")
 def TestingSession(test_engine):
     return sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
 
 @pytest.fixture
 def db_session(test_engine, TestingSession):
@@ -39,6 +42,7 @@ def db_session(test_engine, TestingSession):
     session.close()
     transaction.rollback()
     connection.close()
+
 
 @pytest.fixture
 def client(db_session):
@@ -53,9 +57,9 @@ def client(db_session):
         yield test_client
     fastapi_app.dependency_overrides.clear()
 
+
 from app.models.user import User
 from app.core.security import create_access_token, hash_password
-
 
 
 from app.models.user import User
@@ -160,28 +164,28 @@ def auth_headers(db_session):
         )
 
     db_session.add_all(users)
-    db_session.add_all([
-        VerifiedFaculty(
-            id="fac_1",
-            name="Dr. Rao",
-            email="rao@jain.ac.in",
-            department="Computer Science",
-            is_active=True,
-        ),
-        VerifiedFaculty(
-            id="fac_2",
-            name="Dr. Sunita",
-            email="sunita@jain.ac.in",
-            department="Computer Science",
-            is_active=True,
-        ),
-    ])
+    db_session.add_all(
+        [
+            VerifiedFaculty(
+                id="fac_1",
+                name="Dr. Rao",
+                email="rao@jain.ac.in",
+                department="Computer Science",
+                is_active=True,
+            ),
+            VerifiedFaculty(
+                id="fac_2",
+                name="Dr. Sunita",
+                email="sunita@jain.ac.in",
+                department="Computer Science",
+                is_active=True,
+            ),
+        ]
+    )
     db_session.flush()
 
     return {
-        user.id: {
-            "Authorization": f"Bearer {create_access_token(user.id)}"
-        }
+        user.id: {"Authorization": f"Bearer {create_access_token(user.id)}"}
         for user in users
     }
 
@@ -199,16 +203,16 @@ def mock_faculty_email_notifications(monkeypatch, request):
         faculty_name,
         student_name,
         request_id,
-        title,
-        content_type,
-        description,
+        raw_token=None,
+        title=None,
+        content_type=None,
+        description=None,
     ):
         return {
             "status": "SENT",
             "recipient": faculty_email,
             "review_url": (
-                "http://localhost:8080/faculty/consent/"
-                f"{request_id}"
+                "http://localhost:8080/faculty/proposal-review/" f"{raw_token}"
             ),
         }
 
@@ -217,4 +221,3 @@ def mock_faculty_email_notifications(monkeypatch, request):
         "send_faculty_upload_request_notification",
         staticmethod(fake_send),
     )
-

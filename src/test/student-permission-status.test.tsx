@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import * as api from "@/lib/api-client";
 import * as auth from "@/hooks/use-auth";
 import { StudentPermissionStatus } from "@/components/consent/StudentPermissionStatus";
@@ -21,6 +21,7 @@ vi.mock("@/hooks/use-auth", () => ({
 
 vi.mock("@/lib/api-client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api-client")>();
+
   return {
     ...actual,
     fetchMyUploadPermissions: vi.fn(),
@@ -115,9 +116,17 @@ describe("StudentPermissionStatus", () => {
 
     render(<StudentPermissionStatus />);
 
-    expect(await screen.findByText("Network down")).toBeTruthy();
+    const errorMessage = await screen.findByText("Network down");
+    expect(errorMessage).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    const errorAlert = errorMessage.closest('[role="alert"]');
+    expect(errorAlert).not.toBeNull();
+
+    fireEvent.click(
+      within(errorAlert as HTMLElement).getByRole("button", {
+        name: /try again/i,
+      }),
+    );
 
     expect(await screen.findByText("Intro to Docker")).toBeTruthy();
   });
@@ -133,7 +142,9 @@ describe("StudentPermissionStatus", () => {
     render(<StudentPermissionStatus />);
 
     expect(
-      await screen.findByText(/sign in with your backend student account to view/i),
+      await screen.findByText(
+        /sign in with your backend student account to view/i,
+      ),
     ).toBeTruthy();
 
     expect(api.fetchMyUploadPermissions).not.toHaveBeenCalled();
@@ -155,7 +166,9 @@ describe("StudentPermissionStatus", () => {
     render(<StudentPermissionStatus />);
 
     expect(
-      await screen.findByText(/permission requests are available only to student accounts/i),
+      await screen.findByText(
+        /permission requests are available only to student accounts/i,
+      ),
     ).toBeTruthy();
 
     expect(api.fetchMyUploadPermissions).not.toHaveBeenCalled();

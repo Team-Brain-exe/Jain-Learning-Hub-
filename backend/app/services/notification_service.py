@@ -17,39 +17,39 @@ from dotenv import load_dotenv
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-
 _NUMBERED_USER_RE = re.compile(r"^SMTP_USERNAME_(\d+)$")
 
 
 def _load_smtp_accounts() -> List[Tuple[str, str, str]]:
-    """
-    Load configured SMTP (username, password, from_email) tuples.
-    Supports numbered accounts SMTP_USERNAME_1/SMTP_PASSWORD_1, ...,
-    as well as legacy single-account SMTP_USERNAME/SMTP_PASSWORD.
-    """
     accounts: List[Tuple[str, str, str]] = []
     default_from = os.getenv("SMTP_FROM_EMAIL", "").strip()
 
     numbered_indices = sorted(
-        int(m.group(1))
+        int(match.group(1))
         for key in os.environ
-        if (m := _NUMBERED_USER_RE.match(key)) is not None
+        if (match := _NUMBERED_USER_RE.match(key)) is not None
     )
 
     seen_users = set()
+
     for idx in numbered_indices:
         username = os.getenv(f"SMTP_USERNAME_{idx}", "").strip()
         password = os.getenv(f"SMTP_PASSWORD_{idx}", "").strip()
-        from_email = os.getenv(f"SMTP_FROM_EMAIL_{idx}", "").strip() or username or default_from
+        from_email = (
+            os.getenv(f"SMTP_FROM_EMAIL_{idx}", "").strip()
+            or username
+            or default_from
+        )
+
         if username and password and from_email and username not in seen_users:
             accounts.append((username, password, from_email))
             seen_users.add(username)
 
     legacy_user = os.getenv("SMTP_USERNAME", "").strip()
     legacy_pass = os.getenv("SMTP_PASSWORD", "").strip()
-    legacy_from = default_from
-    if legacy_user and legacy_pass and legacy_from and legacy_user not in seen_users:
-        accounts.append((legacy_user, legacy_pass, legacy_from))
+
+    if legacy_user and legacy_pass and default_from and legacy_user not in seen_users:
+        accounts.append((legacy_user, legacy_pass, default_from))
 
     return accounts
 
@@ -81,9 +81,12 @@ def _send_email_with_failover(
                 server.starttls(context=ssl.create_default_context())
                 server.login(smtp_username, smtp_password)
                 refused = server.send_message(message)
+
                 if isinstance(refused, dict) and refused:
                     raise RuntimeError("SMTP recipient refused")
+
             return True
+
         except Exception as exc:
             logger.error(
                 "%s delivery failed using %s: %s",
@@ -96,6 +99,7 @@ def _send_email_with_failover(
 
 
 class EmailNotificationService:
+
     @staticmethod
     def send_faculty_upload_request_notification(
         faculty_email: str,
@@ -105,23 +109,47 @@ class EmailNotificationService:
         title: str,
         content_type: str,
         description: str,
+        raw_token: str = None,
     ) -> Dict[str, Any]:
-        raw_frontend_url = os.getenv("FRONTEND_BASE_URL")
         frontend_url = (
-            raw_frontend_url if raw_frontend_url is not None else "http://localhost:8080"
-        ).strip().rstrip("/")
-        review_url = (
-            f"{frontend_url}/faculty/consent/"
-            f"{quote(str(request_id), safe='')}"
+            os.getenv("FRONTEND_BASE_URL", "http://localhost:8080")
+            .strip()
+            .rstrip("/")
         )
+
+        if raw_token:
+            review_url = (
+                f"{frontend_url}/faculty/proposal-review/"
+                f"{quote(raw_token, safe='')}"
+            )
+            review_instructions = (
+                "You can review and approve or reject this request "
+                "without creating an account or signing in.\n"
+                "If you already have a faculty account, you can also "
+                "manage requests through your faculty dashboard.\n\n"
+                "This private link expires after 7 days and can be used "
+                "for one decision only."
+            )
+        else:
+            review_url = (
+                f"{frontend_url}/faculty/consent/"
+                f"{quote(str(request_id), safe='')}"
+            )
+            review_instructions = (
+                "Please sign in with your faculty account to approve "
+                "or reject this request.\n"
+                "Opening the link does not approve the request."
+            )
+
+        result = {
+            "status": "FAILED",
+            "recipient": faculty_email,
+            "review_url": review_url,
+        }
 
         if not frontend_url:
             logger.error("Faculty email notification: FRONTEND_BASE_URL missing")
-            return {
-                "status": "FAILED",
-                "recipient": faculty_email,
-                "review_url": review_url,
-            }
+            return result
 
         body_text = (
             f"Dear {faculty_name},\n\n"
@@ -130,11 +158,9 @@ class EmailNotificationService:
             f"Student: {student_name}\n"
             f"Title: {title}\n"
             f"Content Type: {content_type}\n"
-            f"Description: {description}\n\n"
+            f"Description: {description or 'Not provided'}\n\n"
             f"Review the request:\n{review_url}\n\n"
-            f"Please sign in with your faculty account to approve "
-            f"or reject this request.\n"
-            f"Opening the link does not approve the request.\n\n"
+            f"{review_instructions}\n\n"
             f"JAIN Learning Hub"
         )
 
@@ -144,22 +170,15 @@ class EmailNotificationService:
             body_text=body_text,
             context_label=f"Faculty email notification (request_id={request_id})",
         )
+
         if sent:
             logger.info(
                 "Faculty upload request email submitted successfully: request_id=%s",
                 request_id,
             )
-            return {
-                "status": "SENT",
-                "recipient": faculty_email,
-                "review_url": review_url,
-            }
+            result["status"] = "SENT"
 
-        return {
-            "status": "FAILED",
-            "recipient": faculty_email,
-            "review_url": review_url,
-        }
+        return result
 
     @staticmethod
     def send_faculty_course_review_notification(
@@ -170,76 +189,42 @@ class EmailNotificationService:
         course_title: str,
         student_message: str = "",
     ) -> Dict[str, Any]:
-        raw_frontend_url = os.getenv("FRONTEND_BASE_URL")
         frontend_url = (
-            raw_frontend_url if raw_frontend_url is not None else "http://localhost:8080"
-        ).strip().rstrip("/")
+            os.getenv("FRONTEND_BASE_URL", "http://localhost:8080")
+            .strip()
+            .rstrip("/")
+        )
 
         review_url = (
             f"{frontend_url}/faculty/review/"
             f"{quote(str(course_id), safe='')}"
         )
 
-        result = {
-            "status": "FAILED",
-            "recipient": faculty_email,
-            "review_url": review_url,
-        }
-
-        if not frontend_url:
-            logger.error("Course review email: FRONTEND_BASE_URL missing")
-            return result
-
-        safe_title = " ".join(course_title.split())
-        optional_message = (
-            f"Message from student:\n{student_message}\n\n"
-            if student_message.strip()
-            else ""
-        )
         body_text = (
             f"Dear {faculty_name},\n\n"
-            f"A student has selected you as the faculty reviewer "
-            f"for their course on JAIN Learning Hub.\n\n"
+            f"A course has been submitted for your review on "
+            f"JAIN Learning Hub.\n\n"
             f"Student: {student_name}\n"
-            f"Course: {course_title}\n\n"
-            f"{optional_message}"
-            f"Please sign in with your authorized faculty account "
-            f"to review the submitted course.\n\n"
-            f"You can review:\n"
-            f"- Uploaded video sessions\n"
-            f"- Course modules and lessons\n"
-            f"- Supporting learning materials\n"
-            f"- Assessments, if available\n"
-            f"- AI verification report\n\n"
-            f"Sign in and review the course:\n"
-            f"{review_url}\n\n"
-            f"After reviewing, you may approve the course, "
-            f"request modifications, or reject it with feedback.\n\n"
-            f"Opening this link does not automatically approve "
-            f"the course.\n\n"
-            f"Thank you for supporting student-led learning.\n\n"
-            f"Regards,\n"
-            f"JAIN Learning Hub Team"
+            f"Course: {course_title}\n"
+            f"Student message: {student_message or 'No additional message'}\n\n"
+            f"Review the course:\n{review_url}\n\n"
+            f"Please sign in with your faculty account to review "
+            f"the submission.\n\n"
+            f"JAIN Learning Hub"
         )
 
         sent = _send_email_with_failover(
             to_email=faculty_email,
-            subject=f"JAIN Learning Hub - Course Review Request: {safe_title}",
+            subject=f"JAIN Learning Hub - Course Review: {course_title}",
             body_text=body_text,
             context_label=f"Course review email (course_id={course_id})",
         )
-        if sent:
-            logger.info(
-                "Faculty course review email submitted: course_id=%s",
-                course_id,
-            )
-            return {
-                "status": "SENT",
-                "recipient": faculty_email,
-                "review_url": review_url,
-            }
 
-        return result
+        return {
+            "status": "SENT" if sent else "FAILED",
+            "recipient": faculty_email,
+            "review_url": review_url,
+        }
 
 
     @staticmethod

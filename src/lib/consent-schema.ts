@@ -1,5 +1,5 @@
-import { z } from "zod";
 
+import { z } from "zod";
 import type { ContentCategory, ContentFormat } from "@/data/upload-permissions";
 
 export const CONSENT_CATEGORIES = [
@@ -22,7 +22,6 @@ export const consentMessages = {
   category: "Choose a category.",
   format: "Choose a content format.",
   description: "Describe the content and its purpose (at least 30 characters).",
-  facultyId: "Select a faculty member.",
   consent: "You must accept the consent declaration to continue.",
 } as const;
 
@@ -35,7 +34,7 @@ export const consentSchema = z.object({
     errorMap: () => ({ message: consentMessages.format }),
   }),
   description: z.string().trim().min(30, consentMessages.description),
-  facultyId: z.string().trim().min(1, consentMessages.facultyId),
+  facultyId: z.string().optional(),
   consent: z.boolean().refine((value) => value, {
     message: consentMessages.consent,
   }),
