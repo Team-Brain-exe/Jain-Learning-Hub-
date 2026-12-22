@@ -157,3 +157,34 @@ class CourseResponse(BaseModel):
     updated_at: datetime
     modules: List[ModuleResponse] = []
 
+
+# ----------------- ADMIN COURSE REVIEW SCHEMAS -----------------
+
+class AdminCourseReviewQueueItem(BaseModel):
+    id: str
+    title: str
+    slug: str
+    category: str
+    status: CourseLifecycleStatus
+    creator_id: str
+    creator_name: Optional[str] = None
+    creator_email: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+    faculty_reviewer_id: Optional[str] = None
+    faculty_reviewer_name: Optional[str] = None
+    faculty_reviewer_email: Optional[str] = None
+    review_remarks: Optional[str] = None
+
+
+class AdminReviewerAssignmentRequest(BaseModel):
+    reviewer_id: str = Field(..., min_length=1, max_length=50)
+
+
+class AdminReviewerAssignmentResponse(BaseModel):
+    course_id: str
+    status: CourseLifecycleStatus
+    reviewer_id: str
+    reviewer_name: str
+    reviewer_email: str
+    changed: bool

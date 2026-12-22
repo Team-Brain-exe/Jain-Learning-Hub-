@@ -49,3 +49,6 @@ __pycache__/
 # Subagent-driven-development working files
 .superpowers/
 
+
+# Local uploaded proposal storage
+backend/storage_objects/

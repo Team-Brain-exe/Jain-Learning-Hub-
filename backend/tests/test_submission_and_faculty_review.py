@@ -119,7 +119,7 @@ def test_course_submission_triggers_ai_job_and_state_transition(
         == "Deep Learning with PyTorch"
     )
     assert (
-        "Email notification sent successfully"
+        "Course submitted for faculty review"
         in sub_data["message"]
     )
 

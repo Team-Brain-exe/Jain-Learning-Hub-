@@ -20,6 +20,7 @@ from app.models.learning import (
     QuizAttempt,
 )
 from app.models.certificate import Certificate
+from app.models.reviewer_notification import ReviewerNotification
 
 # API routers
 from app.routers import faculty_verification

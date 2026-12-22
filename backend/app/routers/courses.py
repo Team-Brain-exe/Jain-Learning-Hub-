@@ -1,14 +1,15 @@
 
 import re
 import uuid
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session, aliased
 from sqlalchemy import func
 
 from app.database import get_db
 from app.models.user import User
+from app.models.upload_permission import VerifiedFaculty
 from app.models.course import (
     Course,
     Module,
@@ -22,6 +23,9 @@ from app.schemas.course import (
     CourseCreateRequest,
     CourseUpdateRequest,
     CourseResponse,
+    AdminCourseReviewQueueItem,
+    AdminReviewerAssignmentRequest,
+    AdminReviewerAssignmentResponse,
 )
 from app.schemas.ai_review import (
     CourseSubmissionResponse,
@@ -199,6 +203,201 @@ def create_course(
 
     return course
 
+
+# ----------------- ADMIN COURSE REVIEW APIs -----------------
+
+ADMIN_REVIEW_STATUSES = (
+    CourseLifecycleStatus.SUBMITTED,
+    CourseLifecycleStatus.AI_PROCESSING,
+    CourseLifecycleStatus.FACULTY_REVIEW,
+)
+
+
+@router.get(
+    "/admin/review-queue",
+    response_model=List[AdminCourseReviewQueueItem],
+)
+def admin_course_review_queue(
+    course_status: Optional[CourseLifecycleStatus] = Query(None, alias="status"),
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(require_role("admin")),
+):
+    """Return courses awaiting or undergoing faculty review. Admin only."""
+
+    creator = aliased(User)
+    reviewer = aliased(User)
+
+    query = (
+        db.query(Course, creator, reviewer)
+        .outerjoin(creator, creator.id == Course.creator_id)
+        .outerjoin(reviewer, reviewer.id == Course.faculty_reviewer_id)
+    )
+
+    if course_status is not None:
+        if course_status not in ADMIN_REVIEW_STATUSES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Queue status must be SUBMITTED, AI_PROCESSING, or FACULTY_REVIEW.",
+            )
+        query = query.filter(Course.status == course_status)
+    else:
+        query = query.filter(Course.status.in_(ADMIN_REVIEW_STATUSES))
+
+    rows = query.order_by(Course.updated_at.desc(), Course.created_at.desc()).all()
+
+    return [
+        AdminCourseReviewQueueItem(
+            id=course.id,
+            title=course.title,
+            slug=course.slug,
+            category=course.category,
+            status=course.status,
+            creator_id=course.creator_id,
+            creator_name=creator_user.name if creator_user else None,
+            creator_email=creator_user.email if creator_user else None,
+            created_at=course.created_at,
+            updated_at=course.updated_at,
+            faculty_reviewer_id=course.faculty_reviewer_id,
+            faculty_reviewer_name=reviewer_user.name if reviewer_user else None,
+            faculty_reviewer_email=reviewer_user.email if reviewer_user else None,
+            review_remarks=course.review_remarks,
+        )
+        for course, creator_user, reviewer_user in rows
+    ]
+
+
+@router.patch(
+    "/admin/{course_id}/reviewer",
+    response_model=AdminReviewerAssignmentResponse,
+)
+def admin_assign_course_reviewer(
+    course_id: str,
+    payload: AdminReviewerAssignmentRequest,
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(require_role("admin")),
+):
+    """Assign or reassign an eligible verified faculty reviewer. Admin only."""
+
+    course = db.query(Course).filter(Course.id == course_id).first()
+
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found.",
+        )
+
+    if course.status not in ADMIN_REVIEW_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Reviewer assignment is not allowed while course status is {course.status.value}.",
+        )
+
+    reviewer_id = payload.reviewer_id.strip()
+
+    if not reviewer_id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Reviewer ID cannot be empty.",
+        )
+
+    if reviewer_id == course.creator_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A course creator cannot review their own course.",
+        )
+
+    reviewer = (
+        db.query(User)
+        .filter(
+            User.id == reviewer_id,
+            User.role == "faculty",
+            User.is_active.is_(True),
+        )
+        .first()
+    )
+
+    if not reviewer:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reviewer must be an active faculty account.",
+        )
+
+    verified_reviewer = (
+        db.query(VerifiedFaculty)
+        .filter(
+            VerifiedFaculty.id == reviewer.id,
+            VerifiedFaculty.is_active.is_(True),
+            func.lower(VerifiedFaculty.email) == func.lower(reviewer.email),
+        )
+        .first()
+    )
+
+    if not verified_reviewer:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reviewer must have an active verified faculty directory entry matching their account.",
+        )
+
+    # Idempotent: do not update timestamps or send duplicate notifications.
+    if course.faculty_reviewer_id == reviewer.id:
+        return AdminReviewerAssignmentResponse(
+            course_id=course.id,
+            status=course.status,
+            reviewer_id=reviewer.id,
+            reviewer_name=reviewer.name,
+            reviewer_email=reviewer.email,
+            changed=False,
+        )
+
+    # Atomically verify the lifecycle state and previous reviewer before updating.
+    previous_reviewer_id = course.faculty_reviewer_id
+    updated_rows = (
+        db.query(Course)
+        .filter(
+            Course.id == course.id,
+            Course.status.in_(ADMIN_REVIEW_STATUSES),
+            Course.faculty_reviewer_id == previous_reviewer_id,
+        )
+        .update(
+            {Course.faculty_reviewer_id: reviewer.id},
+            synchronize_session=False,
+        )
+    )
+
+    if updated_rows != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail='Course lifecycle or reviewer assignment changed. Refresh and try again.',
+        )
+
+
+    try:
+        db.commit()
+        db.refresh(course)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Reviewer assignment could not be saved. Refresh and try again.",
+        )
+
+    # Notify through the shared, duplicate-protected notification service.
+    if course.status == CourseLifecycleStatus.FACULTY_REVIEW:
+        EmailNotificationService.notify_assigned_course_reviewer(
+            db=db,
+            course=course,
+            student_message=course.review_remarks or "",
+        )
+
+    return AdminReviewerAssignmentResponse(
+        course_id=course.id,
+        status=course.status,
+        reviewer_id=reviewer.id,
+        reviewer_name=reviewer.name,
+        reviewer_email=reviewer.email,
+        changed=True,
+    )
 
 @router.get("/{id}", response_model=CourseResponse)
 def get_course_detail(
@@ -388,7 +587,8 @@ def submit_course_for_review(
 
     job = AIReviewService.trigger_ai_review(
         db=db,
-        course=course
+        course=course,
+        student_message=payload.student_message if payload else "",
     )
 
     db.refresh(course)
@@ -398,30 +598,10 @@ def submit_course_for_review(
     )
 
     if course.status == CourseLifecycleStatus.FACULTY_REVIEW:
-        notification = (
-            EmailNotificationService.send_faculty_course_review_notification(
-                faculty_email=faculty.email,
-                faculty_name=faculty.name,
-                student_name=student.name,
-                course_id=course.id,
-                course_title=course.title,
-                student_message=(
-                    payload.student_message or ""
-                    if payload is not None else ""
-                ),
-            )
+        submission_message = (
+            "Course submitted for faculty review. "
+            "Reviewer notification is handled by the notification service."
         )
-
-        if notification.get("status") == "SENT":
-            submission_message = (
-                "Course submitted for faculty review. "
-                "Email notification sent successfully."
-            )
-        else:
-            submission_message = (
-                "Course submitted for faculty review, "
-                "but email notification failed."
-            )
 
     return CourseSubmissionResponse(
         course_id=course.id,
