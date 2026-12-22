@@ -1,12 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  archiveSubmission,
-  assignReviewer,
   decideCertificate,
-  publishSubmission,
   resetDemoData,
   setUserRole,
   updatePolicy,
@@ -21,7 +18,6 @@ import { ProctoredAttemptsTable } from "@/components/proctor/ProctoredAttemptsTa
 import { CourseReviewPanel } from "@/components/admin/CourseReviewPanel";
 import {
   btn,
-  btnGhost,
   btnOutline,
   card,
   Empty,
@@ -29,7 +25,6 @@ import {
   input,
   PageHeader,
   RequireRole,
-  StatusBadge,
 } from "@/components/studio/ui";
 
 import {
@@ -246,8 +241,6 @@ function Admin() {
 
   const [tab, setTab] = useState<(typeof tabs)[number]>("Overview");
 
-  const reviewers = s.users.filter((u) => u.role === "reviewer");
-
   const pendingCerts = s.certificates.filter((c) => c.status === "requested");
 
   const [policy, setPolicy] = useState<Policy>(s.policy);
@@ -264,7 +257,7 @@ function Admin() {
       <PageHeader
         eyebrow="Administration"
         title="Admin dashboard"
-        subtitle="Assign reviewers, publish approved courses, authorise certificates and audit activity."
+        subtitle="Assign reviewers, authorise certificates and audit activity."
       />
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -332,97 +325,8 @@ function Admin() {
         )}
 
         {tab === "Submissions" && (
-          <div className="mt-6 space-y-8">
+          <div className="mt-6">
             <CourseReviewPanel />
-
-            <section aria-labelledby="demo-submissions">
-              <h2 id="demo-submissions" className="font-semibold">
-                Demo submissions
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Sample data stored in this browser. Actions here don’t change real courses.
-              </p>
-              <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
-                {s.submissions
-                  .filter((x) => x.status !== "draft")
-                  .map((x) => (
-                    <li key={x.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-                      <div className="min-w-56 flex-1">
-                        <p className="font-semibold">{x.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {x.ownerName} · reviewer: {x.reviewerName ?? "unassigned"}
-                        </p>
-                      </div>
-
-                      <StatusBadge status={x.status} />
-
-                      {(x.status === "submitted" || x.status === "under_review") && (
-                        <select
-                          aria-label="Assign demo reviewer"
-                          className={input + " mt-0 w-52"}
-                          value={x.reviewerId ?? ""}
-                          onChange={(e) => {
-                            const err = assignReviewer(x.id, e.target.value, user!);
-
-                            if (err) {
-                              toast.error(err);
-                            } else {
-                              toast.success("Reviewer assigned");
-                            }
-                          }}
-                        >
-                          <option value="" disabled>
-                            Assign reviewer…
-                          </option>
-                          {reviewers.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-
-                      {(x.status === "approved" || x.status === "archived") && (
-                        <button
-                          className={btn}
-                          onClick={() => {
-                            const e = publishSubmission(x.id, user!);
-                            if (e) {
-                              toast.error(e);
-                            } else {
-                              toast.success("Published to catalogue");
-                            }
-                          }}
-                        >
-                          Publish
-                        </button>
-                      )}
-
-                      {x.status === "published" && (
-                        <button
-                          className={btnOutline}
-                          onClick={() => {
-                            archiveSubmission(x.id, user!);
-                            toast.success("Unpublished");
-                          }}
-                        >
-                          Unpublish
-                        </button>
-                      )}
-
-                      <Link to="/faculty/review/$id" params={{ id: x.id }} className={btnGhost}>
-                        Inspect
-                      </Link>
-                    </li>
-                  ))}
-
-                {!s.submissions.some((x) => x.status !== "draft") && (
-                  <li className="p-6">
-                    <Empty title="No submissions yet" />
-                  </li>
-                )}
-              </ul>
-            </section>
           </div>
         )}
 
