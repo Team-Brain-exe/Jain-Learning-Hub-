@@ -1,4 +1,4 @@
-﻿
+
 import re
 import uuid
 from typing import List, Optional
@@ -382,21 +382,13 @@ def admin_assign_course_reviewer(
             detail="Reviewer assignment could not be saved. Refresh and try again.",
         )
 
-    # Notify only when the course is ready for faculty review.
+    # Notify through the shared, duplicate-protected notification service.
     if course.status == CourseLifecycleStatus.FACULTY_REVIEW:
-        creator_user = db.query(User).filter(User.id == course.creator_id).first()
-        try:
-            EmailNotificationService.send_faculty_course_review_notification(
-                faculty_email=reviewer.email,
-                faculty_name=reviewer.name,
-                student_name=creator_user.name if creator_user else "Student",
-                course_id=course.id,
-                course_title=course.title,
-                student_message=course.review_remarks or "",
-            )
-        except Exception:
-            # A notification failure must not undo a successful assignment.
-            pass
+        EmailNotificationService.notify_assigned_course_reviewer(
+            db=db,
+            course=course,
+            student_message=course.review_remarks or "",
+        )
 
     return AdminReviewerAssignmentResponse(
         course_id=course.id,
@@ -595,7 +587,8 @@ def submit_course_for_review(
 
     job = AIReviewService.trigger_ai_review(
         db=db,
-        course=course
+        course=course,
+        student_message=payload.student_message if payload else "",
     )
 
     db.refresh(course)
@@ -605,30 +598,10 @@ def submit_course_for_review(
     )
 
     if course.status == CourseLifecycleStatus.FACULTY_REVIEW:
-        notification = (
-            EmailNotificationService.send_faculty_course_review_notification(
-                faculty_email=faculty.email,
-                faculty_name=faculty.name,
-                student_name=student.name,
-                course_id=course.id,
-                course_title=course.title,
-                student_message=(
-                    payload.student_message or ""
-                    if payload is not None else ""
-                ),
-            )
+        submission_message = (
+            "Course submitted for faculty review. "
+            "Reviewer notification is handled by the notification service."
         )
-
-        if notification.get("status") == "SENT":
-            submission_message = (
-                "Course submitted for faculty review. "
-                "Email notification sent successfully."
-            )
-        else:
-            submission_message = (
-                "Course submitted for faculty review, "
-                "but email notification failed."
-            )
 
     return CourseSubmissionResponse(
         course_id=course.id,

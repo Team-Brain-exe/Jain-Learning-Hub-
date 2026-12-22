@@ -18,6 +18,7 @@ from app.models.learning import (
     QuizAttempt,
 )
 from app.models.certificate import Certificate
+from app.models.reviewer_notification import ReviewerNotification
 
 # API routers
 from app.routers import (
@@ -172,8 +173,3 @@ app.include_router(uploads.router)
 app.include_router(learning.router)
 app.include_router(certificates.router)
 app.include_router(ai_reviews.router)
-
-
-
-
-
