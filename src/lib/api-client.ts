@@ -981,4 +981,44 @@ export function resolveMediaUrl(url: string) {
   return new URL(url, API_BASE_URL + "/").toString();
 }
 
+// ----------------- ADMIN COURSE REVIEW -----------------
 
+export type AdminReviewStatus = "SUBMITTED" | "AI_PROCESSING" | "FACULTY_REVIEW";
+
+export interface AdminReviewQueueItem {
+  id: string;
+  title: string;
+  slug: string;
+  category: string | null;
+  status: string;
+  creator_id: string;
+  creator_name: string | null;
+  creator_email: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  faculty_reviewer_id: string | null;
+  faculty_reviewer_name: string | null;
+  faculty_reviewer_email: string | null;
+  review_remarks: string | null;
+}
+
+export interface ReviewerAssignmentResponse {
+  course_id: string;
+  status: string;
+  reviewer_id: string;
+  reviewer_name: string;
+  reviewer_email: string;
+  changed: boolean;
+}
+
+export function fetchAdminReviewQueue(status?: AdminReviewStatus) {
+  const query = status ? `?status=${status}` : "";
+  return apiRequest<AdminReviewQueueItem[]>(`/api/courses/admin/review-queue${query}`);
+}
+
+export function assignCourseReviewer(courseId: string, reviewerId: string) {
+  return apiRequest<ReviewerAssignmentResponse>(
+    `/api/courses/admin/${encodeURIComponent(courseId)}/reviewer`,
+    { method: "PATCH", body: JSON.stringify({ reviewer_id: reviewerId }) },
+  );
+}
