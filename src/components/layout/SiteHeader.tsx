@@ -166,6 +166,9 @@ export function SiteHeader() {
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Link to="/become-a-creator" className="hidden whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
+          Become a Creator
+        </Link>
           <Link to="/" hash="paths" className="-ml-1 hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
             Paths
           </Link>

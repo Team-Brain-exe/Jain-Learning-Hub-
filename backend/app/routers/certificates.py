@@ -1,3 +1,4 @@
+from app.services.lesson_service import visible_lessons
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.orm import Session
@@ -53,12 +54,7 @@ def verify_certificate_eligibility(
             )
 
         # Check all lessons completed
-        all_lessons = (
-            db.query(Lesson)
-            .join(Module, Lesson.module_id == Module.id)
-            .filter(Module.course_id == course_id)
-            .all()
-        )
+        all_lessons = visible_lessons(db, course.id)
         total_lessons = len(all_lessons)
         if total_lessons == 0:
             raise HTTPException(
@@ -168,12 +164,7 @@ def check_certificate_eligibility(
         Enrollment.course_id == course.id
     ).first()
 
-    all_lessons = (
-        db.query(Lesson)
-        .join(Module, Lesson.module_id == Module.id)
-        .filter(Module.course_id == course.id)
-        .all()
-    )
+    all_lessons = visible_lessons(db, course.id)
     total_lessons = len(all_lessons)
     lesson_ids = [l.id for l in all_lessons]
     completed_lessons = 0
