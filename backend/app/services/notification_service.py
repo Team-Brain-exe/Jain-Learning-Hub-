@@ -5,6 +5,11 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 from typing import Any, Dict, List, Tuple
+from datetime import datetime, timezone
+
+from sqlalchemy.orm import Session
+from app.models.user import User
+from app.models.reviewer_notification import ReviewerNotification
 from urllib.parse import quote
 
 from dotenv import load_dotenv
@@ -220,3 +225,91 @@ class EmailNotificationService:
             "recipient": faculty_email,
             "review_url": review_url,
         }
+
+
+    @staticmethod
+    def notify_assigned_course_reviewer(
+        db: Session,
+        course,
+        student_message: str = "",
+    ) -> Dict[str, Any]:
+        reviewer_id = course.faculty_reviewer_id
+
+        if not reviewer_id:
+            return {"status": "SKIPPED", "reason": "No reviewer assigned"}
+
+        existing = (
+            db.query(ReviewerNotification)
+            .filter(
+                ReviewerNotification.course_id == course.id,
+                ReviewerNotification.reviewer_id == reviewer_id,
+            )
+            .first()
+        )
+
+        if existing and existing.status == "SENT":
+            return {"status": "ALREADY_SENT"}
+
+        if existing and existing.status == "PENDING":
+            return {"status": "PENDING"}
+
+        reviewer = db.query(User).filter(User.id == reviewer_id).first()
+        student = db.query(User).filter(User.id == course.creator_id).first()
+
+        if not reviewer or not student:
+            return {"status": "FAILED", "reason": "Reviewer or student not found"}
+
+        if not existing:
+            existing = ReviewerNotification(
+                course_id=course.id,
+                reviewer_id=reviewer_id,
+                status="PENDING",
+            )
+            db.add(existing)
+        else:
+            existing.status = "PENDING"
+            existing.error_message = None
+
+        db.commit()
+
+        try:
+            result = EmailNotificationService.send_faculty_course_review_notification(
+                faculty_email=reviewer.email,
+                faculty_name=reviewer.name,
+                student_name=student.name,
+                course_id=course.id,
+                course_title=course.title,
+                student_message=student_message,
+            )
+
+            if result.get("status") == "SENT":
+                existing.status = "SENT"
+                existing.sent_at = datetime.now(timezone.utc)
+                existing.error_message = None
+            else:
+                existing.status = "FAILED"
+                existing.error_message = "Email delivery failed"
+
+            db.commit()
+            return result
+
+        except Exception as exc:
+            db.rollback()
+            failed_record = (
+                db.query(ReviewerNotification)
+                .filter(
+                    ReviewerNotification.course_id == course.id,
+                    ReviewerNotification.reviewer_id == reviewer_id,
+                )
+                .first()
+            )
+            if failed_record:
+                failed_record.status = "FAILED"
+                failed_record.error_message = str(exc)[:500]
+                db.commit()
+
+            logger.exception(
+                "Reviewer notification failed for course %s",
+                course.id,
+            )
+            return {"status": "FAILED", "reason": str(exc)}

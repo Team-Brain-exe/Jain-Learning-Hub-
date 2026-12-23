@@ -18,6 +18,7 @@ from app.models.ai_review import (
 from app.ai.pipeline import AIReviewPipeline
 from app.ai.schemas import ContentSegment, LocationType
 from app.services.storage_service import StorageService
+from app.services.notification_service import EmailNotificationService
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +98,7 @@ class AIReviewService:
         db: Session,
         course: Course,
         job_id: Optional[str] = None,
+        student_message: str = "",
     ) -> AIReviewJob:
         """
         Executes grounded AI review for the submitted course and its
@@ -367,6 +369,18 @@ class AIReviewService:
         db.commit()
         db.refresh(job)
         db.refresh(course)
+
+        try:
+            EmailNotificationService.notify_assigned_course_reviewer(
+                db=db,
+                course=course,
+                student_message=student_message,
+            )
+        except Exception:
+            logger.exception(
+                "Failed to notify assigned reviewer for course %s",
+                course_id,
+            )
 
         logger.info(
             "AI Review Job %s completed for course %s. Status: %s",
