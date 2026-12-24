@@ -17,6 +17,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyLearningRouteImport } from './routes/my-learning'
 import { Route as MyPermissionsRouteImport } from './routes/my-permissions'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as CertificatesIndexRouteImport } from './routes/certificates.index'
 import { Route as CertificatesCertIdRouteImport } from './routes/certificates.$certId'
@@ -26,9 +27,11 @@ import { Route as CreatorIndexRouteImport } from './routes/creator.index'
 import { Route as CreatorIdRouteImport } from './routes/creator.$id'
 import { Route as FacultyIndexRouteImport } from './routes/faculty.index'
 import { Route as FacultyConsentsRouteImport } from './routes/faculty.consents'
+import { Route as FacultyProposalsRouteImport } from './routes/faculty.proposals'
 import { Route as VerifyIndexRouteImport } from './routes/verify.index'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify.$certificateId'
 import { Route as FacultyConsentIdRouteImport } from './routes/faculty.consent.$id'
+import { Route as FacultyProposalIdRouteImport } from './routes/faculty.proposal.$id'
 import { Route as FacultyReviewIdRouteImport } from './routes/faculty.review.$id'
 import { Route as LearnSlugLessonIdRouteImport } from './routes/learn.$slug.$lessonId'
 import { Route as LearnSlugExamRouteImport } from './routes/learn.$slug.exam'
@@ -72,6 +75,11 @@ const MyPermissionsRoute = MyPermissionsRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProposalsRoute = ProposalsRouteImport.update({
+  id: '/proposals',
+  path: '/proposals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -119,6 +127,11 @@ const FacultyConsentsRoute = FacultyConsentsRouteImport.update({
   path: '/faculty/consents',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FacultyProposalsRoute = FacultyProposalsRouteImport.update({
+  id: '/faculty/proposals',
+  path: '/faculty/proposals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyIndexRoute = VerifyIndexRouteImport.update({
   id: '/verify/',
   path: '/verify/',
@@ -132,6 +145,11 @@ const VerifyCertificateIdRoute = VerifyCertificateIdRouteImport.update({
 const FacultyConsentIdRoute = FacultyConsentIdRouteImport.update({
   id: '/faculty/consent/$id',
   path: '/faculty/consent/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FacultyProposalIdRoute = FacultyProposalIdRouteImport.update({
+  id: '/faculty/proposal/$id',
+  path: '/faculty/proposal/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FacultyReviewIdRoute = FacultyReviewIdRouteImport.update({
@@ -164,11 +182,13 @@ export interface FileRoutesByFullPath {
   '/my-learning': typeof MyLearningRoute
   '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
+  '/proposals': typeof ProposalsRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/creator/$id': typeof CreatorIdRoute
   '/faculty/consents': typeof FacultyConsentsRoute
+  '/faculty/proposals': typeof FacultyProposalsRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/certificates/': typeof CertificatesIndexRoute
   '/courses/': typeof CoursesIndexRoute
@@ -176,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/faculty/': typeof FacultyIndexRoute
   '/verify/': typeof VerifyIndexRoute
   '/faculty/consent/$id': typeof FacultyConsentIdRoute
+  '/faculty/proposal/$id': typeof FacultyProposalIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
   '/learn/$slug/exam': typeof LearnSlugExamRoute
@@ -190,11 +211,13 @@ export interface FileRoutesByTo {
   '/my-learning': typeof MyLearningRoute
   '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
+  '/proposals': typeof ProposalsRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/creator/$id': typeof CreatorIdRoute
   '/faculty/consents': typeof FacultyConsentsRoute
+  '/faculty/proposals': typeof FacultyProposalsRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/certificates': typeof CertificatesIndexRoute
   '/courses': typeof CoursesIndexRoute
@@ -202,6 +225,7 @@ export interface FileRoutesByTo {
   '/faculty': typeof FacultyIndexRoute
   '/verify': typeof VerifyIndexRoute
   '/faculty/consent/$id': typeof FacultyConsentIdRoute
+  '/faculty/proposal/$id': typeof FacultyProposalIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
   '/learn/$slug/exam': typeof LearnSlugExamRoute
@@ -217,11 +241,13 @@ export interface FileRoutesById {
   '/my-learning': typeof MyLearningRoute
   '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
+  '/proposals': typeof ProposalsRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/creator/$id': typeof CreatorIdRoute
   '/faculty/consents': typeof FacultyConsentsRoute
+  '/faculty/proposals': typeof FacultyProposalsRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/certificates/': typeof CertificatesIndexRoute
   '/courses/': typeof CoursesIndexRoute
@@ -229,6 +255,7 @@ export interface FileRoutesById {
   '/faculty/': typeof FacultyIndexRoute
   '/verify/': typeof VerifyIndexRoute
   '/faculty/consent/$id': typeof FacultyConsentIdRoute
+  '/faculty/proposal/$id': typeof FacultyProposalIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
   '/learn/$slug/exam': typeof LearnSlugExamRoute
@@ -245,11 +272,13 @@ export interface FileRouteTypes {
     | '/my-learning'
     | '/my-permissions'
     | '/profile'
+    | '/proposals'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
     | '/creator/$id'
     | '/faculty/consents'
+    | '/faculty/proposals'
     | '/verify/$certificateId'
     | '/certificates/'
     | '/courses/'
@@ -257,6 +286,7 @@ export interface FileRouteTypes {
     | '/faculty/'
     | '/verify/'
     | '/faculty/consent/$id'
+    | '/faculty/proposal/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
     | '/learn/$slug/exam'
@@ -271,11 +301,13 @@ export interface FileRouteTypes {
     | '/my-learning'
     | '/my-permissions'
     | '/profile'
+    | '/proposals'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
     | '/creator/$id'
     | '/faculty/consents'
+    | '/faculty/proposals'
     | '/verify/$certificateId'
     | '/certificates'
     | '/courses'
@@ -283,6 +315,7 @@ export interface FileRouteTypes {
     | '/faculty'
     | '/verify'
     | '/faculty/consent/$id'
+    | '/faculty/proposal/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
     | '/learn/$slug/exam'
@@ -297,11 +330,13 @@ export interface FileRouteTypes {
     | '/my-learning'
     | '/my-permissions'
     | '/profile'
+    | '/proposals'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
     | '/creator/$id'
     | '/faculty/consents'
+    | '/faculty/proposals'
     | '/verify/$certificateId'
     | '/certificates/'
     | '/courses/'
@@ -309,6 +344,7 @@ export interface FileRouteTypes {
     | '/faculty/'
     | '/verify/'
     | '/faculty/consent/$id'
+    | '/faculty/proposal/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
     | '/learn/$slug/exam'
@@ -324,11 +360,13 @@ export interface RootRouteChildren {
   MyLearningRoute: typeof MyLearningRoute
   MyPermissionsRoute: typeof MyPermissionsRoute
   ProfileRoute: typeof ProfileRoute
+  ProposalsRoute: typeof ProposalsRoute
   RegisterRoute: typeof RegisterRoute
   CertificatesCertIdRoute: typeof CertificatesCertIdRoute
   CoursesSlugRoute: typeof CoursesSlugRoute
   CreatorIdRoute: typeof CreatorIdRoute
   FacultyConsentsRoute: typeof FacultyConsentsRoute
+  FacultyProposalsRoute: typeof FacultyProposalsRoute
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   CertificatesIndexRoute: typeof CertificatesIndexRoute
   CoursesIndexRoute: typeof CoursesIndexRoute
@@ -336,6 +374,7 @@ export interface RootRouteChildren {
   FacultyIndexRoute: typeof FacultyIndexRoute
   VerifyIndexRoute: typeof VerifyIndexRoute
   FacultyConsentIdRoute: typeof FacultyConsentIdRoute
+  FacultyProposalIdRoute: typeof FacultyProposalIdRoute
   FacultyReviewIdRoute: typeof FacultyReviewIdRoute
   LearnSlugLessonIdRoute: typeof LearnSlugLessonIdRoute
   LearnSlugExamRoute: typeof LearnSlugExamRoute
@@ -398,6 +437,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proposals': {
+      id: '/proposals'
+      path: '/proposals'
+      fullPath: '/proposals'
+      preLoaderRoute: typeof ProposalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -463,6 +509,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FacultyConsentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/faculty/proposals': {
+      id: '/faculty/proposals'
+      path: '/faculty/proposals'
+      fullPath: '/faculty/proposals'
+      preLoaderRoute: typeof FacultyProposalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify/': {
       id: '/verify/'
       path: '/verify'
@@ -482,6 +535,13 @@ declare module '@tanstack/react-router' {
       path: '/faculty/consent/$id'
       fullPath: '/faculty/consent/$id'
       preLoaderRoute: typeof FacultyConsentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faculty/proposal/$id': {
+      id: '/faculty/proposal/$id'
+      path: '/faculty/proposal/$id'
+      fullPath: '/faculty/proposal/$id'
+      preLoaderRoute: typeof FacultyProposalIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faculty/review/$id': {
@@ -524,11 +584,13 @@ const rootRouteChildren: RootRouteChildren = {
   MyLearningRoute: MyLearningRoute,
   MyPermissionsRoute: MyPermissionsRoute,
   ProfileRoute: ProfileRoute,
+  ProposalsRoute: ProposalsRoute,
   RegisterRoute: RegisterRoute,
   CertificatesCertIdRoute: CertificatesCertIdRoute,
   CoursesSlugRoute: CoursesSlugRoute,
   CreatorIdRoute: CreatorIdRoute,
   FacultyConsentsRoute: FacultyConsentsRoute,
+  FacultyProposalsRoute: FacultyProposalsRoute,
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   CertificatesIndexRoute: CertificatesIndexRoute,
   CoursesIndexRoute: CoursesIndexRoute,
@@ -536,6 +598,7 @@ const rootRouteChildren: RootRouteChildren = {
   FacultyIndexRoute: FacultyIndexRoute,
   VerifyIndexRoute: VerifyIndexRoute,
   FacultyConsentIdRoute: FacultyConsentIdRoute,
+  FacultyProposalIdRoute: FacultyProposalIdRoute,
   FacultyReviewIdRoute: FacultyReviewIdRoute,
   LearnSlugLessonIdRoute: LearnSlugLessonIdRoute,
   LearnSlugExamRoute: LearnSlugExamRoute,

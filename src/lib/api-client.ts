@@ -1022,3 +1022,166 @@ export function assignCourseReviewer(courseId: string, reviewerId: string) {
     { method: "PATCH", body: JSON.stringify({ reviewer_id: reviewerId }) },
   );
 }
+
+
+// ----------------- COURSE PROPOSAL SUBMISSION & REVIEW -----------------
+
+export interface CourseProposalDocumentItem {
+  id: string;
+  proposal_id: string;
+  version_number: number;
+  uploader_id: string;
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+  created_at: string;
+}
+
+export interface CourseProposalVersionItem {
+  id: string;
+  proposal_id: string;
+  version_number: number;
+  title: string;
+  description: string;
+  subject: string;
+  objectives: string;
+  planned_content: string;
+  content_format: string;
+  sample_asset_id?: string | null;
+  created_at: string;
+}
+
+export interface CourseProposalReviewItem {
+  id: string;
+  proposal_id: string;
+  version_number: number;
+  reviewer_id: string;
+  action: "approve" | "reject" | "request_changes";
+  comment?: string | null;
+  rejection_reason?: string | null;
+  created_at: string;
+}
+
+export interface CourseProposalResponse {
+  id: string;
+  student_id: string;
+  faculty_id?: string | null;
+  title: string;
+  description: string;
+  subject: string;
+  objectives: string;
+  planned_content: string;
+  content_format: string;
+  sample_asset_id?: string | null;
+  status: "DRAFT" | "PENDING" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED";
+  current_version: number;
+  latest_feedback?: string | null;
+  linked_permission_id?: string | null;
+  unlocked_course_id?: string | null;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  documents: CourseProposalDocumentItem[];
+  versions: CourseProposalVersionItem[];
+  reviews: CourseProposalReviewItem[];
+}
+
+export interface CourseProposalCreatePayload {
+  title: string;
+  description: string;
+  subject: string;
+  objectives: string;
+  planned_content: string;
+  content_format?: string;
+  sample_asset_id?: string;
+  faculty_id?: string;
+}
+
+export function fetchMyCourseProposals() {
+  return apiRequest<CourseProposalResponse[]>("/api/course-proposals/me", { method: "GET" });
+}
+
+export function createCourseProposal(payload: CourseProposalCreatePayload) {
+  return apiRequest<CourseProposalResponse>("/api/course-proposals", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCourseProposal(id: string, payload: Partial<CourseProposalCreatePayload>) {
+  return apiRequest<CourseProposalResponse>(`/api/course-proposals/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function submitCourseProposal(id: string) {
+  return apiRequest<CourseProposalResponse>(`/api/course-proposals/${encodeURIComponent(id)}/submit`, {
+    method: "POST",
+  });
+}
+
+export function uploadCourseProposalDocuments(id: string, files: File[]) {
+  const formData = new FormData();
+  files.forEach((f) => formData.append("files", f));
+  return apiRequest<CourseProposalDocumentItem[]>(
+    `/api/course-proposals/${encodeURIComponent(id)}/documents`,
+    { method: "POST", body: formData },
+  );
+}
+
+export function fetchPendingProposalReviews() {
+  return apiRequest<CourseProposalResponse[]>("/api/course-proposals/reviews/pending", {
+    method: "GET",
+  });
+}
+
+export function fetchProposalForReview(id: string) {
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(id)}/review`,
+    { method: "GET" },
+  );
+}
+
+export function submitProposalReviewDecision(
+  id: string,
+  payload: { decision: "approve" | "reject" | "request_changes"; feedback?: string },
+) {
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(id)}/review`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export function getProposalDocumentDownloadUrl(proposalId: string, docId: string) {
+  return `${API_BASE_URL}/api/course-proposals/${encodeURIComponent(proposalId)}/documents/${encodeURIComponent(docId)}/download`;
+}
+
+export async function downloadCourseProposalDocument(
+  proposalId: string,
+  docId: string,
+  fileName: string,
+): Promise<void> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  const response = await fetch(getProposalDocumentDownloadUrl(proposalId, docId), {
+    method: "GET",
+    headers,
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to download document (${response.status}).`);
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
+}
