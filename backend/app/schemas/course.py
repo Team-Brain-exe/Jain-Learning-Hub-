@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from typing import Optional, List
 from datetime import datetime
 from app.models.course import CourseLifecycleStatus, MediaType, UploadSessionStatus
@@ -122,13 +122,20 @@ class ModuleResponse(BaseModel):
     lessons: List[LessonResponse] = []
 
 class CourseCreateRequest(BaseModel):
-    permission_id: str = Field(..., description="ID of approved upload permission")
+    permission_id: Optional[str] = Field(None, description="ID of approved upload permission")
+    proposal_id: Optional[str] = Field(None, description="ID of approved course proposal")
     title: str = Field(..., min_length=3, max_length=255)
     description: Optional[str] = None
     category: str = Field("academic", description="academic or non-academic")
     level: str = Field("beginner", description="beginner, intermediate, advanced")
     thumbnail_url: Optional[str] = None
     modules: List[ModuleCreate] = []
+
+    @model_validator(mode="after")
+    def require_permission_or_proposal(self):
+        if not self.permission_id and not self.proposal_id:
+            raise ValueError("Either permission_id or proposal_id is required to create a course.")
+        return self
 
 class CourseUpdateRequest(BaseModel):
     title: Optional[str] = None
