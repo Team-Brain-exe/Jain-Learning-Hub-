@@ -491,6 +491,9 @@ export interface UploadPermissionRequest {
 export interface UploadPermissionResponse {
   id: string;
   student_id: string;
+  student_name?: string | null;
+  student_email?: string | null;
+  student_department?: string | null;
   faculty_id: string;
   title: string;
   content_type: string;

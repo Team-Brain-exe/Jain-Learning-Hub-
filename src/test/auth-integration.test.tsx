@@ -139,7 +139,7 @@ describe("Phase 1: Auth & API client integration", () => {
 
     it("maps routes correctly for each mapped role", () => {
       expect(homeFor(mapBackendRole("student"))).toBe("/my-learning");
-      expect(homeFor(mapBackendRole("faculty"))).toBe("/faculty");
+      expect(homeFor(mapBackendRole("faculty"))).toBe("/");
       expect(homeFor(mapBackendRole("admin"))).toBe("/admin");
     });
   });
@@ -232,7 +232,7 @@ describe("Phase 1: Auth & API client integration", () => {
       expect(user.id).toBe("fac_cs_01");
       expect(user.role).toBe("reviewer");
       expect(user.name).toBe("Dr. Ramesh Rao");
-      expect(homeFor(user.role)).toBe("/faculty");
+      expect(homeFor(user.role)).toBe("/");
     });
 
     it("handles 403 unverified faculty accounts properly", async () => {

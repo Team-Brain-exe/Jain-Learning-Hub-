@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone
 from typing import List
 
@@ -37,10 +38,36 @@ from app.services.notification_service import EmailNotificationService
 router = APIRouter(tags=["Upload Permissions"])
 
 
+def enrich_permission_with_student(
+    permission: UploadPermission,
+    db: Session,
+) -> dict:
+    student = db.query(User).filter(User.id == permission.student_id).first()
+
+    return {
+        "id": permission.id,
+        "student_id": permission.student_id,
+        "student_name": student.name if student else None,
+        "student_email": student.email if student else None,
+        "student_department": None,
+        "faculty_id": permission.faculty_id,
+        "title": permission.title,
+        "content_type": permission.content_type,
+        "format": permission.format,
+        "description": permission.description,
+        "consent_declared": permission.consent_declared,
+        "consent_declared_at": permission.consent_declared_at,
+        "status": permission.status,
+        "remarks": permission.remarks,
+        "decision_timestamp": permission.decision_timestamp,
+        "created_at": permission.created_at,
+        "updated_at": permission.updated_at,
+    }
+
+
 # --------------------------------------------------
 # FACULTY DIRECTORY
 # --------------------------------------------------
-
 
 @router.get(
     "/api/faculty/directory",
@@ -50,13 +77,16 @@ def list_verified_faculty(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
-    return db.query(VerifiedFaculty).filter(VerifiedFaculty.is_active == True).all()
+    return (
+        db.query(VerifiedFaculty)
+        .filter(VerifiedFaculty.is_active == True)
+        .all()
+    )
 
 
 # --------------------------------------------------
 # STUDENT CREATES FACULTY PERMISSION REQUEST
 # --------------------------------------------------
-
 
 @router.post(
     "/api/upload-permissions",
@@ -99,14 +129,12 @@ def create_upload_permission_request(
     db.commit()
     db.refresh(permission)
 
-    # Invitation is deliberately NOT sent here.
     return permission
 
 
 # --------------------------------------------------
 # STUDENT VIEWS THEIR REQUESTS
 # --------------------------------------------------
-
 
 @router.get(
     "/api/upload-permissions/me",
@@ -128,7 +156,6 @@ def get_my_upload_permissions(
 # AUTHENTICATED FACULTY DASHBOARD
 # --------------------------------------------------
 
-
 @router.get(
     "/api/faculty/upload-permissions",
     response_model=List[UploadPermissionResponse],
@@ -137,12 +164,17 @@ def get_faculty_assigned_permissions(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role("faculty")),
 ):
-    return (
+    permissions = (
         db.query(UploadPermission)
         .filter(UploadPermission.faculty_id == user.id)
         .order_by(UploadPermission.created_at.desc())
         .all()
     )
+
+    return [
+        enrich_permission_with_student(permission, db)
+        for permission in permissions
+    ]
 
 
 @router.get(
@@ -154,7 +186,11 @@ def get_faculty_permission_detail(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role("faculty")),
 ):
-    permission = db.query(UploadPermission).filter(UploadPermission.id == id).first()
+    permission = (
+        db.query(UploadPermission)
+        .filter(UploadPermission.id == id)
+        .first()
+    )
 
     if not permission:
         raise HTTPException(404, "Upload permission request not found")
@@ -162,7 +198,7 @@ def get_faculty_permission_detail(
     if permission.faculty_id != user.id:
         raise HTTPException(403, "You are not the assigned faculty reviewer")
 
-    return permission
+    return enrich_permission_with_student(permission, db)
 
 
 @router.post(
@@ -175,7 +211,11 @@ def submit_faculty_decision(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role("faculty")),
 ):
-    permission = db.query(UploadPermission).filter(UploadPermission.id == id).first()
+    permission = (
+        db.query(UploadPermission)
+        .filter(UploadPermission.id == id)
+        .first()
+    )
 
     if not permission:
         raise HTTPException(404, "Upload permission request not found")
@@ -198,13 +238,12 @@ def submit_faculty_decision(
     db.commit()
     db.refresh(permission)
 
-    return permission
+    return enrich_permission_with_student(permission, db)
 
 
 # --------------------------------------------------
 # PUBLIC INVITATION VALIDATION
 # --------------------------------------------------
-
 
 def get_public_invitation_permission(token: str, db: Session):
     if not token or len(token) > 200:
@@ -336,7 +375,6 @@ def send_faculty_invitation(
 # NO LOGIN REQUIRED
 # --------------------------------------------------
 
-
 @router.get("/api/upload-permissions/public/faculty-proposals/{token}")
 def get_public_faculty_proposal(
     token: str,
@@ -371,7 +409,6 @@ def get_public_faculty_proposal(
 # NO LOGIN REQUIRED
 # --------------------------------------------------
 
-
 @router.post("/api/upload-permissions/public/faculty-proposals/{token}/decision")
 def submit_public_faculty_decision(
     token: str,
@@ -391,7 +428,6 @@ def submit_public_faculty_decision(
     now = datetime.now(timezone.utc)
 
     try:
-        # Atomically consume the invitation only once.
         invitation_update = (
             db.query(FacultyInvitation)
             .filter(

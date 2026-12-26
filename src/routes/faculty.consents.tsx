@@ -1,8 +1,19 @@
+
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { fetchFacultyAssignedPermissions, type UploadPermissionResponse } from "@/lib/api-client";
+import {
+  fetchFacultyAssignedPermissions,
+  type UploadPermissionResponse,
+} from "@/lib/api-client";
 import { UploadPermissionBadge } from "@/components/consent/UploadPermissionBadge";
-import { Empty, PageHeader, RequireRole, btn, btnOutline, fmtDate } from "@/components/studio/ui";
+import {
+  Empty,
+  PageHeader,
+  RequireRole,
+  btn,
+  btnOutline,
+  fmtDate,
+} from "@/components/studio/ui";
 import { RefreshCw, AlertCircle, ArrowRight } from "lucide-react";
 
 const toBadgeStatus = (s: UploadPermissionResponse["status"]) =>
@@ -179,12 +190,37 @@ function FacultyConsentsContent() {
                   )}
                 </div>
 
+                {/* Student information */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span>
                     Student:{" "}
-                    <strong className="text-foreground">{item.student_id || "Unknown"}</strong>
+                    <strong className="text-foreground">
+                      {item.student_name || "Unknown student"}
+                    </strong>
                   </span>
-                  <span>Requested: {item.created_at ? fmtDate(item.created_at) : "N/A"}</span>
+
+                  {item.student_department && (
+                    <span>
+                      Department:{" "}
+                      <strong className="text-foreground">
+                        {item.student_department}
+                      </strong>
+                    </span>
+                  )}
+
+                  {item.student_email && (
+                    <span>
+                      Email:{" "}
+                      <strong className="text-foreground">
+                        {item.student_email}
+                      </strong>
+                    </span>
+                  )}
+
+                  <span>
+                    Requested: {item.created_at ? fmtDate(item.created_at) : "N/A"}
+                  </span>
+
                   {item.decision_timestamp && (
                     <span>Decided: {fmtDate(item.decision_timestamp)}</span>
                   )}
@@ -203,7 +239,9 @@ function FacultyConsentsContent() {
                   params={{ id: item.id }}
                   className={`${btn} inline-flex items-center gap-1.5 text-xs`}
                 >
-                  <span>{item.status === "PENDING" ? "Review Request" : "View Details"}</span>
+                  <span>
+                    {item.status === "PENDING" ? "Review Request" : "View Details"}
+                  </span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
