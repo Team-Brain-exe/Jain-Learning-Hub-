@@ -17,6 +17,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyLearningRouteImport } from './routes/my-learning'
 import { Route as MyPermissionsRouteImport } from './routes/my-permissions'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as CertificatesIndexRouteImport } from './routes/certificates.index'
 import { Route as CertificatesCertIdRouteImport } from './routes/certificates.$certId'
@@ -72,6 +73,11 @@ const MyPermissionsRoute = MyPermissionsRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProposalsRoute = ProposalsRouteImport.update({
+  id: '/proposals',
+  path: '/proposals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/my-learning': typeof MyLearningRoute
   '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
+  '/proposals': typeof ProposalsRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/my-learning': typeof MyLearningRoute
   '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
+  '/proposals': typeof ProposalsRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
@@ -217,6 +225,7 @@ export interface FileRoutesById {
   '/my-learning': typeof MyLearningRoute
   '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
+  '/proposals': typeof ProposalsRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
@@ -245,6 +254,7 @@ export interface FileRouteTypes {
     | '/my-learning'
     | '/my-permissions'
     | '/profile'
+    | '/proposals'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/my-learning'
     | '/my-permissions'
     | '/profile'
+    | '/proposals'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
@@ -297,6 +308,7 @@ export interface FileRouteTypes {
     | '/my-learning'
     | '/my-permissions'
     | '/profile'
+    | '/proposals'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
@@ -324,6 +336,7 @@ export interface RootRouteChildren {
   MyLearningRoute: typeof MyLearningRoute
   MyPermissionsRoute: typeof MyPermissionsRoute
   ProfileRoute: typeof ProfileRoute
+  ProposalsRoute: typeof ProposalsRoute
   RegisterRoute: typeof RegisterRoute
   CertificatesCertIdRoute: typeof CertificatesCertIdRoute
   CoursesSlugRoute: typeof CoursesSlugRoute
@@ -398,6 +411,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proposals': {
+      id: '/proposals'
+      path: '/proposals'
+      fullPath: '/proposals'
+      preLoaderRoute: typeof ProposalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -524,6 +544,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyLearningRoute: MyLearningRoute,
   MyPermissionsRoute: MyPermissionsRoute,
   ProfileRoute: ProfileRoute,
+  ProposalsRoute: ProposalsRoute,
   RegisterRoute: RegisterRoute,
   CertificatesCertIdRoute: CertificatesCertIdRoute,
   CoursesSlugRoute: CoursesSlugRoute,

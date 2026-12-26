@@ -27,6 +27,7 @@ import {
 import { runAiCheck } from "@/lib/ai-check";
 import { useAuth } from "@/hooks/use-auth";
 import { AiReportView } from "@/components/studio/AiReportView";
+import { LessonWorkflowPanel } from "@/components/studio/LessonWorkflowPanel";
 
 import {
   CurriculumTab,
@@ -81,6 +82,17 @@ const tabs = [
 ] as const;
 
 type Tab = (typeof tabs)[number];
+
+const backendTabs = [
+  "Details",
+  "Curriculum",
+  "Lessons & Publishing",
+  "Assessment",
+  "Preview",
+  "AI check & review",
+] as const;
+
+type BackendTab = (typeof backendTabs)[number];
 
 function Builder() {
   const { id } = Route.useParams();
@@ -236,7 +248,7 @@ function DemoCourseBuilder({ courseId }: { courseId: string }) {
         role="tablist"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-border"
       >
-        {tabs.map((t) => (
+        {backendTabs.map((t) => (
           <button
             key={t}
             type="button"
@@ -264,7 +276,13 @@ function DemoCourseBuilder({ courseId }: { courseId: string }) {
           <CurriculumTab sub={sub} />
         )}
 
-        {tab === "Assessment" && (
+        {tab === "Lessons & Publishing" && (
+        <div className="mt-6">
+          <LessonWorkflowPanel course={course} onCourseReload={loadCourse} />
+        </div>
+      )}
+
+      {tab === "Assessment" && (
           <QuizTab
             sub={sub}
             defaultPass={state.policy.defaultPassMark}
@@ -636,7 +654,7 @@ function BackendCourseBuilder({
   courseId: string;
 }) {
   const [course, setCourse] = useState<BackendCourse | null>(null);
-  const [tab, setTab] = useState<Tab>("Details");
+  const [tab, setTab] = useState<BackendTab>("Details");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -1266,7 +1284,7 @@ function BackendCourseBuilder({
         role="tablist"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-border"
       >
-        {tabs.map((t) => (
+        {backendTabs.map((t) => (
           <button
             key={t}
             type="button"
@@ -1578,6 +1596,12 @@ function BackendCourseBuilder({
               {saving ? "Saving..." : "Save curriculum"}
             </button>
           )}
+        </div>
+      )}
+
+      {tab === "Lessons & Publishing" && (
+        <div className="mt-6">
+          <LessonWorkflowPanel course={course} onCourseReload={loadCourse} />
         </div>
       )}
 
