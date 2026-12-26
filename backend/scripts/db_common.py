@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
+import tempfile
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -107,48 +108,93 @@ def validate_sqlite_file(path: Path, deep: bool = False) -> None:
         raise DbUtilError(f"{path} is not a readable SQLite database: {exc}") from exc
 
 
-def safe_copy_via_backup_api(src: Path, dst: Path, force: bool) -> None:
-    """Copy *src* to *dst* with SQLite's online backup API.
 
-    The copy is written to a temp file next to *dst* and moved into place only
-    once complete, so a failure never leaves a half-written or clobbered file.
+def safe_copy_via_backup_api(src: Path, dst: Path, force: bool) -> None:
+    """Copy *src* to *dst* using SQLite's online backup API.
+
+    The copy is created in a unique temporary file next to *dst*.
+    The destination is replaced only after the temporary database passes
+    validation. Existing SQLite sidecars are never deleted automatically.
     """
-    if src.resolve() == dst.resolve():
+    src = src.resolve()
+    dst = dst.resolve()
+
+    if src == dst:
         raise DbUtilError("Source and destination are the same file.")
+
     if not dst.parent.exists():
         raise DbUtilError(f"Destination folder does not exist: {dst.parent}")
+
     if dst.is_dir():
-        raise DbUtilError(f"Destination is a directory, expected a file: {dst}")
+        raise DbUtilError(
+            f"Destination is a directory, expected a file: {dst}"
+        )
+
     if dst.exists() and not force:
-        raise DbUtilError(f"Destination already exists: {dst}\nUse --force to overwrite it.")
+        raise DbUtilError(
+            f"Destination already exists: {dst}\n"
+            "Use --force to overwrite it."
+        )
 
-    tmp = dst.with_name(dst.name + ".partial")
-    if tmp.exists():
-        tmp.unlink()
-    src_conn = _ro_connect(src)
+    # Never replace a database that has SQLite sidecar files.
+    sidecars = [
+        Path(str(dst) + suffix)
+        for suffix in ("-wal", "-shm", "-journal")
+    ]
+    existing_sidecars = [path for path in sidecars if path.exists()]
+
+    if existing_sidecars:
+        paths = ", ".join(str(path) for path in existing_sidecars)
+        raise DbUtilError(
+            "Cannot safely replace the destination because SQLite "
+            f"sidecar files exist: {paths}. Ensure the database is "
+            "closed and investigate these files before retrying."
+        )
+
+    # Create a unique temporary file in the destination directory.
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{dst.name}.",
+        suffix=".partial",
+        dir=dst.parent,
+    )
+    os.close(fd)
+    tmp = Path(tmp_name)
+
     try:
-        dst_conn = sqlite3.connect(tmp)
+        src_conn = _ro_connect(src)
         try:
-            src_conn.backup(dst_conn)
+            dst_conn = sqlite3.connect(tmp)
+            try:
+                src_conn.backup(dst_conn)
+            finally:
+                dst_conn.close()
         finally:
-            dst_conn.close()
-    except Exception:
-        if tmp.exists():
-            tmp.unlink()
-        raise
-    finally:
-        src_conn.close()
+            src_conn.close()
 
-    try:
+        # Validate the completed temporary database before replacement.
         validate_sqlite_file(tmp, deep=True)
+
+        # Check sidecars again immediately before replacement.
+        existing_sidecars = [path for path in sidecars if path.exists()]
+        if existing_sidecars:
+            paths = ", ".join(str(path) for path in existing_sidecars)
+            raise DbUtilError(
+                "Cannot replace the destination because SQLite sidecar "
+                f"files appeared during the operation: {paths}"
+            )
+
+        os.replace(tmp, dst)
+
     except DbUtilError:
-        tmp.unlink(missing_ok=True)
         raise
-    # Stale WAL/SHM sidecars from an overwritten database must not be replayed
-    # into the new file.
-    for suffix in ("-wal", "-shm", "-journal"):
-        Path(str(dst) + suffix).unlink(missing_ok=True)
-    os.replace(tmp, dst)
+    except (OSError, sqlite3.Error) as exc:
+        raise DbUtilError(
+            f"Database copy failed; destination was not intentionally "
+            f"modified: {exc}"
+        ) from exc
+    finally:
+        tmp.unlink(missing_ok=True)
+
 
 
 def expected_tables() -> list[str]:
