@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BecomeACreatorRouteImport } from './routes/become-a-creator'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyLearningRouteImport } from './routes/my-learning'
+import { Route as MyPermissionsRouteImport } from './routes/my-permissions'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as CertificatesIndexRouteImport } from './routes/certificates.index'
@@ -24,8 +25,10 @@ import { Route as CoursesSlugRouteImport } from './routes/courses.$slug'
 import { Route as CreatorIndexRouteImport } from './routes/creator.index'
 import { Route as CreatorIdRouteImport } from './routes/creator.$id'
 import { Route as FacultyIndexRouteImport } from './routes/faculty.index'
+import { Route as FacultyConsentsRouteImport } from './routes/faculty.consents'
 import { Route as VerifyIndexRouteImport } from './routes/verify.index'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify.$certificateId'
+import { Route as FacultyConsentIdRouteImport } from './routes/faculty.consent.$id'
 import { Route as FacultyReviewIdRouteImport } from './routes/faculty.review.$id'
 import { Route as LearnSlugLessonIdRouteImport } from './routes/learn.$slug.$lessonId'
 import { Route as LearnSlugExamRouteImport } from './routes/learn.$slug.exam'
@@ -59,6 +62,11 @@ const LoginRoute = LoginRouteImport.update({
 const MyLearningRoute = MyLearningRouteImport.update({
   id: '/my-learning',
   path: '/my-learning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyPermissionsRoute = MyPermissionsRouteImport.update({
+  id: '/my-permissions',
+  path: '/my-permissions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -106,6 +114,11 @@ const FacultyIndexRoute = FacultyIndexRouteImport.update({
   path: '/faculty/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FacultyConsentsRoute = FacultyConsentsRouteImport.update({
+  id: '/faculty/consents',
+  path: '/faculty/consents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyIndexRoute = VerifyIndexRouteImport.update({
   id: '/verify/',
   path: '/verify/',
@@ -114,6 +127,11 @@ const VerifyIndexRoute = VerifyIndexRouteImport.update({
 const VerifyCertificateIdRoute = VerifyCertificateIdRouteImport.update({
   id: '/verify/$certificateId',
   path: '/verify/$certificateId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FacultyConsentIdRoute = FacultyConsentIdRouteImport.update({
+  id: '/faculty/consent/$id',
+  path: '/faculty/consent/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FacultyReviewIdRoute = FacultyReviewIdRouteImport.update({
@@ -144,17 +162,20 @@ export interface FileRoutesByFullPath {
   '/become-a-creator': typeof BecomeACreatorRoute
   '/login': typeof LoginRoute
   '/my-learning': typeof MyLearningRoute
+  '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/creator/$id': typeof CreatorIdRoute
+  '/faculty/consents': typeof FacultyConsentsRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/certificates/': typeof CertificatesIndexRoute
   '/courses/': typeof CoursesIndexRoute
   '/creator/': typeof CreatorIndexRoute
   '/faculty/': typeof FacultyIndexRoute
   '/verify/': typeof VerifyIndexRoute
+  '/faculty/consent/$id': typeof FacultyConsentIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
   '/learn/$slug/exam': typeof LearnSlugExamRoute
@@ -167,17 +188,20 @@ export interface FileRoutesByTo {
   '/become-a-creator': typeof BecomeACreatorRoute
   '/login': typeof LoginRoute
   '/my-learning': typeof MyLearningRoute
+  '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/creator/$id': typeof CreatorIdRoute
+  '/faculty/consents': typeof FacultyConsentsRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/certificates': typeof CertificatesIndexRoute
   '/courses': typeof CoursesIndexRoute
   '/creator': typeof CreatorIndexRoute
   '/faculty': typeof FacultyIndexRoute
   '/verify': typeof VerifyIndexRoute
+  '/faculty/consent/$id': typeof FacultyConsentIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
   '/learn/$slug/exam': typeof LearnSlugExamRoute
@@ -191,17 +215,20 @@ export interface FileRoutesById {
   '/become-a-creator': typeof BecomeACreatorRoute
   '/login': typeof LoginRoute
   '/my-learning': typeof MyLearningRoute
+  '/my-permissions': typeof MyPermissionsRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/certificates/$certId': typeof CertificatesCertIdRoute
   '/courses/$slug': typeof CoursesSlugRoute
   '/creator/$id': typeof CreatorIdRoute
+  '/faculty/consents': typeof FacultyConsentsRoute
   '/verify/$certificateId': typeof VerifyCertificateIdRoute
   '/certificates/': typeof CertificatesIndexRoute
   '/courses/': typeof CoursesIndexRoute
   '/creator/': typeof CreatorIndexRoute
   '/faculty/': typeof FacultyIndexRoute
   '/verify/': typeof VerifyIndexRoute
+  '/faculty/consent/$id': typeof FacultyConsentIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
   '/learn/$slug/exam': typeof LearnSlugExamRoute
@@ -216,17 +243,20 @@ export interface FileRouteTypes {
     | '/become-a-creator'
     | '/login'
     | '/my-learning'
+    | '/my-permissions'
     | '/profile'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
     | '/creator/$id'
+    | '/faculty/consents'
     | '/verify/$certificateId'
     | '/certificates/'
     | '/courses/'
     | '/creator/'
     | '/faculty/'
     | '/verify/'
+    | '/faculty/consent/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
     | '/learn/$slug/exam'
@@ -239,17 +269,20 @@ export interface FileRouteTypes {
     | '/become-a-creator'
     | '/login'
     | '/my-learning'
+    | '/my-permissions'
     | '/profile'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
     | '/creator/$id'
+    | '/faculty/consents'
     | '/verify/$certificateId'
     | '/certificates'
     | '/courses'
     | '/creator'
     | '/faculty'
     | '/verify'
+    | '/faculty/consent/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
     | '/learn/$slug/exam'
@@ -262,17 +295,20 @@ export interface FileRouteTypes {
     | '/become-a-creator'
     | '/login'
     | '/my-learning'
+    | '/my-permissions'
     | '/profile'
     | '/register'
     | '/certificates/$certId'
     | '/courses/$slug'
     | '/creator/$id'
+    | '/faculty/consents'
     | '/verify/$certificateId'
     | '/certificates/'
     | '/courses/'
     | '/creator/'
     | '/faculty/'
     | '/verify/'
+    | '/faculty/consent/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
     | '/learn/$slug/exam'
@@ -286,17 +322,20 @@ export interface RootRouteChildren {
   BecomeACreatorRoute: typeof BecomeACreatorRoute
   LoginRoute: typeof LoginRoute
   MyLearningRoute: typeof MyLearningRoute
+  MyPermissionsRoute: typeof MyPermissionsRoute
   ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
   CertificatesCertIdRoute: typeof CertificatesCertIdRoute
   CoursesSlugRoute: typeof CoursesSlugRoute
   CreatorIdRoute: typeof CreatorIdRoute
+  FacultyConsentsRoute: typeof FacultyConsentsRoute
   VerifyCertificateIdRoute: typeof VerifyCertificateIdRoute
   CertificatesIndexRoute: typeof CertificatesIndexRoute
   CoursesIndexRoute: typeof CoursesIndexRoute
   CreatorIndexRoute: typeof CreatorIndexRoute
   FacultyIndexRoute: typeof FacultyIndexRoute
   VerifyIndexRoute: typeof VerifyIndexRoute
+  FacultyConsentIdRoute: typeof FacultyConsentIdRoute
   FacultyReviewIdRoute: typeof FacultyReviewIdRoute
   LearnSlugLessonIdRoute: typeof LearnSlugLessonIdRoute
   LearnSlugExamRoute: typeof LearnSlugExamRoute
@@ -345,6 +384,13 @@ declare module '@tanstack/react-router' {
       path: '/my-learning'
       fullPath: '/my-learning'
       preLoaderRoute: typeof MyLearningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-permissions': {
+      id: '/my-permissions'
+      path: '/my-permissions'
+      fullPath: '/my-permissions'
+      preLoaderRoute: typeof MyPermissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -410,6 +456,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FacultyIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/faculty/consents': {
+      id: '/faculty/consents'
+      path: '/faculty/consents'
+      fullPath: '/faculty/consents'
+      preLoaderRoute: typeof FacultyConsentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify/': {
       id: '/verify/'
       path: '/verify'
@@ -422,6 +475,13 @@ declare module '@tanstack/react-router' {
       path: '/verify/$certificateId'
       fullPath: '/verify/$certificateId'
       preLoaderRoute: typeof VerifyCertificateIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faculty/consent/$id': {
+      id: '/faculty/consent/$id'
+      path: '/faculty/consent/$id'
+      fullPath: '/faculty/consent/$id'
+      preLoaderRoute: typeof FacultyConsentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faculty/review/$id': {
@@ -462,17 +522,20 @@ const rootRouteChildren: RootRouteChildren = {
   BecomeACreatorRoute: BecomeACreatorRoute,
   LoginRoute: LoginRoute,
   MyLearningRoute: MyLearningRoute,
+  MyPermissionsRoute: MyPermissionsRoute,
   ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
   CertificatesCertIdRoute: CertificatesCertIdRoute,
   CoursesSlugRoute: CoursesSlugRoute,
   CreatorIdRoute: CreatorIdRoute,
+  FacultyConsentsRoute: FacultyConsentsRoute,
   VerifyCertificateIdRoute: VerifyCertificateIdRoute,
   CertificatesIndexRoute: CertificatesIndexRoute,
   CoursesIndexRoute: CoursesIndexRoute,
   CreatorIndexRoute: CreatorIndexRoute,
   FacultyIndexRoute: FacultyIndexRoute,
   VerifyIndexRoute: VerifyIndexRoute,
+  FacultyConsentIdRoute: FacultyConsentIdRoute,
   FacultyReviewIdRoute: FacultyReviewIdRoute,
   LearnSlugLessonIdRoute: LearnSlugLessonIdRoute,
   LearnSlugExamRoute: LearnSlugExamRoute,

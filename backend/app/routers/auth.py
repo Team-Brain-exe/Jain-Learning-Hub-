@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 
 from app.database import get_db
 from app.models.user import User
@@ -31,7 +32,10 @@ class TokenResponse(BaseModel):
     user_id: str
 
 
-
+class AdminStudentResponse(BaseModel):
+    id: str
+    name: str
+    email: EmailStr
 
 class RegisterRequest(BaseModel):
     name: str
@@ -149,3 +153,38 @@ def get_me(
         "email": user.email,
         "role": user.role,
     }
+
+def get_authenticated_user(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    user_id = decode_access_token(credentials.credentials)
+
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.is_active.is_(True),
+    ).first()
+
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+
+    return user
+
+@router.get("/admin/students", response_model=list[AdminStudentResponse])
+def list_admin_students(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_authenticated_user),
+):
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
+
+    return db.query(User).filter(
+        User.role == "student",
+        User.is_active.is_(True),
+    ).order_by(User.name.asc()).all()

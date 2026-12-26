@@ -16,6 +16,9 @@ from app.schemas.learning import (
     QuizQuestionPublic,
     QuizAttemptRequest,
     QuizAttemptResponse,
+    QuizUpsertRequest,
+    QuizManageResponse,
+    QuizQuestionManageResponse,
 )
 from app.core.auth_guards import (
     get_current_user,
@@ -298,7 +301,12 @@ def get_course_quiz(
     if not quiz:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No quiz configured for this course.")
 
-    if user.role == "student":
+    if user.role == "student" and course.creator_id != user.id:
+        if course.status != CourseLifecycleStatus.PUBLISHED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Quiz is not available because the course is not published."
+            )
         enrollment = db.query(Enrollment).filter(
             Enrollment.student_id == user.id,
             Enrollment.course_id == course.id
@@ -427,7 +435,14 @@ def submit_quiz_attempt(
     if not quiz:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz not found.")
 
-    # Verify student is enrolled in the parent course
+    # Verify student is enrolled in the parent course and course is published
+    course = db.query(Course).filter(Course.id == quiz.course_id).first()
+    if not course or course.status != CourseLifecycleStatus.PUBLISHED:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot submit quiz attempt: Course is not published."
+        )
+
     enrollment = db.query(Enrollment).filter(
         Enrollment.student_id == user.id,
         Enrollment.course_id == quiz.course_id
@@ -443,10 +458,17 @@ def submit_quiz_attempt(
     if not questions:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Quiz has no questions configured.")
 
-    # Anti-forgery: Deduplicate answers per question_id and ignore submitted IDs not in this quiz
+    # Anti-forgery: Deduplicate answers per question_id, validate option bounds, and ignore submitted IDs not in this quiz
     deduped_answers = {}
     for submission in payload.answers:
         if submission.question_id in questions:
+            q_obj = questions[submission.question_id]
+            num_options = len(json.loads(q_obj.options_json))
+            if submission.selected_option_index < 0 or submission.selected_option_index >= num_options:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid selected_option_index {submission.selected_option_index} for question '{submission.question_id}'."
+                )
             deduped_answers[submission.question_id] = submission.selected_option_index
 
     correct_count = 0
@@ -485,3 +507,129 @@ def submit_quiz_attempt(
         passing_score_percentage=quiz.passing_score_percentage,
         attempted_at=attempt.attempted_at
     )
+
+
+# ----------------- COURSE QUIZ PERSISTENCE (CREATOR / ADMIN) -----------------
+
+def _upsert_course_quiz_impl(
+    course_id: str,
+    payload: QuizUpsertRequest,
+    db: Session,
+    user: CurrentUser,
+) -> QuizManageResponse:
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if not course:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+
+    if course.creator_id != user.id and user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this course."
+        )
+
+    if course.status in [CourseLifecycleStatus.AI_PROCESSING, CourseLifecycleStatus.FACULTY_REVIEW]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot modify quiz while course is in '{course.status}' state."
+        )
+
+    quiz = db.query(Quiz).filter(Quiz.course_id == course.id).first()
+    if not quiz:
+        quiz = Quiz(
+            course_id=course.id,
+            title=payload.title,
+            passing_score_percentage=payload.passing_score_percentage,
+        )
+        db.add(quiz)
+        db.flush()
+    else:
+        quiz.title = payload.title
+        quiz.passing_score_percentage = payload.passing_score_percentage
+        db.query(QuizQuestion).filter(QuizQuestion.quiz_id == quiz.id).delete()
+        db.flush()
+
+    created_questions = []
+    for idx, q_data in enumerate(payload.questions):
+        q_row = QuizQuestion(
+            quiz_id=quiz.id,
+            question_text=q_data.question_text,
+            options_json=json.dumps(q_data.options),
+            correct_option_index=q_data.correct_option_index,
+            order_index=q_data.order_index if q_data.order_index else idx,
+        )
+        db.add(q_row)
+        created_questions.append(q_row)
+
+    db.commit()
+    db.refresh(quiz)
+
+    return QuizManageResponse(
+        id=quiz.id,
+        course_id=quiz.course_id,
+        title=quiz.title,
+        passing_score_percentage=quiz.passing_score_percentage,
+        questions=[
+            QuizQuestionManageResponse(
+                id=q.id,
+                question_text=q.question_text,
+                options=json.loads(q.options_json),
+                correct_option_index=q.correct_option_index,
+                order_index=q.order_index,
+            )
+            for q in quiz.questions
+        ],
+    )
+
+
+@router.put("/api/courses/{id}/quiz", response_model=QuizManageResponse)
+def upsert_course_quiz(
+    id: str,
+    payload: QuizUpsertRequest,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Create or update the quiz and questions for a course owned by the creator."""
+    return _upsert_course_quiz_impl(id, payload, db, user)
+
+
+@router.post("/api/courses/{id}/quiz", response_model=QuizManageResponse, status_code=status.HTTP_201_CREATED)
+def create_course_quiz(
+    id: str,
+    payload: QuizUpsertRequest,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Create or replace the quiz and questions for a course owned by the creator."""
+    return _upsert_course_quiz_impl(id, payload, db, user)
+
+
+@router.delete("/api/courses/{id}/quiz", status_code=status.HTTP_200_OK)
+def delete_course_quiz(
+    id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Delete the quiz configured for a course owned by the creator."""
+    course = db.query(Course).filter(Course.id == id).first()
+    if not course:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+
+    if course.creator_id != user.id and user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this course."
+        )
+
+    if course.status in [CourseLifecycleStatus.AI_PROCESSING, CourseLifecycleStatus.FACULTY_REVIEW]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot delete quiz while course is in '{course.status}' state."
+        )
+
+    quiz = db.query(Quiz).filter(Quiz.course_id == course.id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No quiz configured for this course.")
+
+    db.delete(quiz)
+    db.commit()
+    return {"detail": "Quiz deleted."}

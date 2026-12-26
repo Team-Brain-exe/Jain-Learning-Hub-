@@ -1,4 +1,6 @@
 import pytest
+from app.models.user import User
+from app.services.notification_service import EmailNotificationService
 from app.models.upload_permission import VerifiedFaculty, UploadPermission, PermissionStatus
 from app.models.course import Course, CourseLifecycleStatus
 from app.models.ai_review import AIReviewJob, AIJobStatus
@@ -95,3 +97,61 @@ def test_ai_job_idempotency_and_no_auto_publish(db_session):
     assert job2.status == AIJobStatus.COMPLETED
     # Still requires faculty review, never published
     assert course.status == CourseLifecycleStatus.FACULTY_REVIEW
+
+
+def test_ai_review_notifies_assigned_reviewer_once(db_session, monkeypatch):
+    reviewer = User(
+        id="fac_safety_reviewer",
+        name="Dr. Safety Head",
+        email="safety@jain.ac.in",
+        password_hash="test-hash",
+        role="faculty",
+        is_active=True,
+    )
+    student = User(
+        id="student_attacker",
+        name="Test Student",
+        email="student@example.com",
+        password_hash="test-hash",
+        role="student",
+        is_active=True,
+    )
+    db_session.add_all([reviewer, student])
+    db_session.commit()
+
+    notifications = []
+
+    def fake_notification(**kwargs):
+        notifications.append(kwargs)
+        return {"status": "SENT", "recipient": kwargs["faculty_email"]}
+
+    monkeypatch.setattr(
+        EmailNotificationService,
+        "send_faculty_course_review_notification",
+        staticmethod(fake_notification),
+    )
+
+    course = Course(
+        id="course_notification_test",
+        creator_id="student_attacker",
+        permission_id="perm_safety_test",
+        title="Reviewer Notification Test",
+        slug="reviewer-notification-test",
+        description="Testing reviewer notification after AI review.",
+        category="academic",
+        level="beginner",
+        status=CourseLifecycleStatus.SUBMITTED,
+        faculty_reviewer_id="fac_safety_reviewer",
+    )
+    db_session.add(course)
+    db_session.commit()
+
+    job = AIReviewService.trigger_ai_review(db=db_session, course=course)
+
+    assert job.status == AIJobStatus.COMPLETED
+    assert course.status == CourseLifecycleStatus.FACULTY_REVIEW
+    assert len(notifications) == 1
+    assert notifications[0]["faculty_email"] == "safety@jain.ac.in"
+    assert notifications[0]["faculty_name"] == "Dr. Safety Head"
+    assert notifications[0]["student_name"] == "Test Student"
+    assert notifications[0]["course_id"] == course.id

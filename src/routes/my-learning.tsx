@@ -1,143 +1,519 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpen, CheckCircle2, Clock, PlayCircle, Trophy } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Award,
+  BookOpen,
+  CheckCircle2,
+  ChevronRight,
+  Compass,
+  GraduationCap,
+  PlayCircle,
+  Sparkles,
+  UserRound,
+} from "lucide-react";
 import { courseProgress, flattenLessons, resumeLessonId, type Course } from "@/data/courses";
-import { useLearner } from "@/hooks/use-enrollment";
+import {
+  syncCourseProgressFromApi,
+  syncEnrollmentsFromApi,
+  useLearner,
+} from "@/hooks/use-enrollment";
+import { fetchCourses, getStoredToken } from "@/lib/api-client";
+import { mapBackendCourse } from "@/lib/backend-course-mapper";
 import { useAllCourses } from "@/data/platform";
 import { useAuth } from "@/hooks/use-auth";
+import { findNextMilestone } from "@/data/learning";
+import { LearningWelcome } from "@/components/learning/LearningWelcome";
+import { LearningStats } from "@/components/learning/LearningStats";
+import { ContinueLearningCard } from "@/components/learning/ContinueLearningCard";
+import { LearningActivityPanel } from "@/components/learning/LearningActivityPanel";
+import { LearningGoalsPanel } from "@/components/learning/LearningGoalsPanel";
+import { FirstCertificateNudge } from "@/components/learning/FirstCertificateNudge";
+import { coursePattern } from "@/components/home/course-art";
+import homeCss from "@/components/home/home.css?url";
 
 export const Route = createFileRoute("/my-learning")({
   head: () => ({
     meta: [
       { title: "My Learning — JAIN FET Learning Hub" },
-      { name: "description", content: "Your enrolled courses, progress and recently accessed lessons." },
+      {
+        name: "description",
+        content: "Your enrolled courses, progress, personal goals and recently accessed lessons.",
+      },
       { property: "og:title", content: "My Learning — JAIN FET Learning Hub" },
-      { property: "og:description", content: "Your enrolled courses, progress and recently accessed lessons." },
+      {
+        property: "og:description",
+        content: "Your enrolled courses, progress, personal goals and recently accessed lessons.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+    ],
+    // Homepage look: scoped palette, course patterns and the display face.
+    links: [
+      { rel: "stylesheet", href: homeCss },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&display=swap",
+      },
     ],
   }),
   component: MyLearning,
 });
 
-function Bar({ percent }: { percent: number }) {
-  return <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${percent}%` }} /></div>;
+function ProgressBar({ percent }: { percent: number }) {
+  return (
+    <div
+      className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+      role="progressbar"
+      aria-valuenow={percent}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={`Progress: ${percent}%`}
+    >
+      <div
+        className="h-full rounded-full bg-[oklch(0.72_0.17_152)] transition-all duration-300"
+        style={{ width: `${percent}%` }}
+      />
+    </div>
+  );
+}
+
+const quickLinkCls =
+  "group flex items-center justify-between rounded-2xl px-3 py-2.5 text-sm font-semibold text-foreground transition hover:bg-[oklch(0.96_0.025_258)] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
+/** Sidebar shortcuts: jump to a section of this page or to related pages. */
+function QuickLinks({ hasEnrollments }: { hasEnrollments: boolean }) {
+  return (
+    <nav
+      aria-label="Quick links"
+      className="rounded-[22px] border border-border bg-card p-3 shadow-card"
+    >
+      <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-navy/70">
+        Quick links
+      </p>
+      <ul>
+        {hasEnrollments && (
+          <>
+            <li>
+              <Link to="/my-learning" hash="in-progress-heading" className={quickLinkCls}>
+                <span className="flex items-center gap-2.5">
+                  <GraduationCap className="h-4 w-4 text-primary" /> In progress
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+              </Link>
+            </li>
+            <li>
+              <Link to="/my-learning" hash="completed-heading" className={quickLinkCls}>
+                <span className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 text-[oklch(0.55_0.15_152)]" /> Completed
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+              </Link>
+            </li>
+          </>
+        )}
+        <li>
+          <Link to="/certificates" className={quickLinkCls}>
+            <span className="flex items-center gap-2.5">
+              <Award className="h-4 w-4 text-[oklch(0.45_0.12_80)]" /> Certificates
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </Link>
+        </li>
+        <li>
+          <Link to="/profile" className={quickLinkCls}>
+            <span className="flex items-center gap-2.5">
+              <UserRound className="h-4 w-4 text-[oklch(0.45_0.08_295)]" /> Profile
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </Link>
+        </li>
+        <li>
+          <Link to="/courses" className={quickLinkCls}>
+            <span className="flex items-center gap-2.5">
+              <Compass className="h-4 w-4 text-primary" /> Browse courses
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </Link>
+        </li>
+      </ul>
+    </nav>
+  );
 }
 
 function MyLearning() {
   const s = useLearner();
-  const courses = useAllCourses();
+  const localCourses = useAllCourses();
   const { user } = useAuth();
-  const enrolled = courses.filter((c) => s.enrolled.includes(c.slug));
-  const withP = enrolled.map((c) => ({ c, p: courseProgress(c, s.completed[c.slug]), resume: resumeLessonId(c, s.last[c.slug], s.completed[c.slug]) }));
+
+  const [backendCourses, setBackendCourses] = useState<Course[]>([]);
+  const [backendSyncing, setBackendSyncing] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (user?.role !== "learner" || !getStoredToken()) {
+      setBackendCourses([]);
+      setBackendSyncing(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setBackendSyncing(true);
+
+    void (async () => {
+      try {
+        const [apiCourses, syncedSlugs] = await Promise.all([
+          fetchCourses(),
+          syncEnrollmentsFromApi(),
+        ]);
+
+        const publishedCourses = apiCourses
+          .filter((course) => course.status === "PUBLISHED")
+          .map(mapBackendCourse);
+
+        if (cancelled) return;
+
+        setBackendCourses(publishedCourses);
+
+        await Promise.all(
+          publishedCourses
+            .filter((course) => syncedSlugs.includes(course.slug))
+            .map((course) => syncCourseProgressFromApi(course)),
+        );
+      } catch (error) {
+        console.error("Unable to synchronize My Learning data:", error);
+      } finally {
+        if (!cancelled) setBackendSyncing(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role]);
+
+  const courses = Array.from(
+    new Map(
+      [...localCourses, ...backendCourses].map((course) => [
+        course.slug,
+        course,
+      ]),
+    ).values(),
+  );
+
+  // Derive existing data structures safely
+  const enrolledList = Array.isArray(s.enrolled) ? s.enrolled : [];
+  const completedMap = s.completed ?? {};
+  const lastMap = s.last ?? {};
+  const accessedMap = s.accessed ?? {};
+
+  const enrolled = courses.filter((c) => enrolledList.includes(c.slug));
+  const withP = enrolled.map((c) => ({
+    c,
+    p: courseProgress(c, completedMap[c.slug]),
+    resume: resumeLessonId(c, lastMap[c.slug], completedMap[c.slug]),
+  }));
+
   const inProgress = withP.filter((x) => x.p.percent < 100);
   const done = withP.filter((x) => x.p.percent === 100);
-  const recent = [...withP].filter((x) => s.last[x.c.slug]).sort((a, b) => (s.accessed[b.c.slug] ?? 0) - (s.accessed[a.c.slug] ?? 0));
-  const top = recent[0];
+
+  // Recent activity ordered by accessed timestamp
+  const recent = [...withP]
+    .filter((x) => Boolean(lastMap[x.c.slug]))
+    .sort((a, b) => (accessedMap[b.c.slug] ?? 0) - (accessedMap[a.c.slug] ?? 0));
+
+  // Top course to resume (only spotlight in-progress courses; never show completed courses as in-progress)
+  const top =
+    inProgress.length > 0 ? (recent.find((r) => r.p.percent < 100) ?? inProgress[0]) : undefined;
+
   const lessonsDone = withP.reduce((n, x) => n + x.p.done, 0);
-  const lessonTitle = (c: Course, id: string) => flattenLessons(c).find((l) => l.id === id)?.title;
+
+  const getLessonName = (c: Course, id: string) =>
+    flattenLessons(c).find((l) => l.id === id)?.title;
+
+  const nextMilestone = findNextMilestone(withP.map((x) => ({ course: x.c, progress: x.p })));
+
+  // The unfinished course with the most progress, for the "first certificate" nudge.
+  const closestEntry = [...inProgress].sort((a, b) => b.p.percent - a.p.percent)[0];
+  const closestToCertificate = closestEntry
+    ? {
+        course: closestEntry.c,
+        lessonId: closestEntry.resume,
+        remainingLessons: closestEntry.p.total - closestEntry.p.done,
+        percent: closestEntry.p.percent,
+      }
+    : null;
+
+  const recentActivityItems = recent.map(({ c, p }) => ({
+    course: c,
+    lessonId: lastMap[c.slug]!,
+    lessonTitle: getLessonName(c, lastMap[c.slug]!) || `Lesson ${lastMap[c.slug]}`,
+    progressPercent: p.percent,
+    timestamp: accessedMap[c.slug],
+  }));
 
   return (
-    <div>
-      <section className="border-b border-border bg-card">
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-          <p className="text-sm font-semibold text-primary">My Learning</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Welcome back, {user ? user.name.split(" ")[0] : "learner"}</h1>
-          <p className="mt-2 text-muted-foreground">Pick up where you left off. Progress is a demo saved on this device. <Link to="/certificates" className="font-semibold text-primary">View certificates</Link></p>
-          <div className="mt-6 grid grid-cols-3 gap-3 sm:max-w-lg">
-            {[[BookOpen, enrolled.length, "Enrolled"], [Clock, lessonsDone, "Lessons done"], [Trophy, done.length, "Completed"]].map(([I, n, l]) => {
-              const Icon = I as typeof BookOpen;
-              return <div key={l as string} className="rounded-lg border border-border bg-background p-3"><Icon className="h-4 w-4 text-primary" /><p className="mt-1 text-xl font-bold text-navy">{n as number}</p><p className="text-xs text-muted-foreground">{l as string}</p></div>;
-            })}
-          </div>
-        </div>
-      </section>
+    <div className="home min-h-screen bg-background">
+      <div className="mx-auto grid max-w-7xl items-start gap-6 px-2 pb-16 pt-2 sm:px-4 sm:pt-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+        {/* Main column: welcome, resume and your courses */}
+        <div className="min-w-0 space-y-6 sm:space-y-8">
+          {/* M-1: Welcome Header */}
+          <LearningWelcome
+            userName={user?.name}
+            topResumable={
+              top
+                ? {
+                    course: top.c,
+                    lessonId: top.resume,
+                    lessonTitle: getLessonName(top.c, top.resume),
+                  }
+                : null
+            }
+            hasEnrollments={enrolled.length > 0}
+            completedCoursesCount={done.length}
+          />
 
-      <div className="mx-auto max-w-6xl space-y-12 px-4 py-10 sm:px-6">
-        {!enrolled.length ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
-            <BookOpen className="mx-auto h-10 w-10 text-primary" />
-            <p className="mt-4 text-lg font-semibold">You haven't enrolled in any courses yet</p>
-            <p className="mt-1 text-sm text-muted-foreground">Browse the catalog, open a course and click "Enroll in Course" to start learning.</p>
-            <div className="mt-6 flex justify-center gap-3">
-              <Link to="/courses" className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground">Explore Courses</Link>
-              <Link to="/courses/$slug" params={{ slug: "python-programming-fundamentals" }} className="inline-flex h-10 items-center rounded-md border border-primary px-5 text-sm font-semibold text-primary">Try Python Fundamentals</Link>
+          {/* State A: Zero Enrollments Empty State */}
+          {!enrolled.length ? (
+            <div className="home-dots rounded-[28px] border border-border bg-card p-8 text-center sm:p-14">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-(--h-yel) text-navy">
+                <BookOpen className="h-7 w-7" />
+              </div>
+              <h2 className="font-display mt-4 text-[clamp(26px,3vw,36px)] font-bold leading-tight text-navy">
+                You haven't enrolled in any courses yet
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground leading-relaxed">
+                Explore the engineering catalogue, view course outcomes and syllabus, and enroll to
+                start tracking your modules and certificates here.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <Link
+                  to="/courses"
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:bg-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Compass className="h-4 w-4" />
+                  Explore Courses
+                </Link>
+                <Link
+                  to="/courses/$slug"
+                  params={{ slug: "python-programming-fundamentals" }}
+                  className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-card px-6 text-sm font-semibold text-navy transition hover:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Try Python Fundamentals
+                </Link>
+              </div>
             </div>
-          </div>
-        ) : (
-          <>
-            {top && (
-              <section className="overflow-hidden rounded-xl border border-border bg-navy text-navy-foreground">
-                <div className="grid md:grid-cols-[280px_1fr]">
-                  <img src={top.c.thumbnail} alt="" className="hidden h-full w-full object-cover md:block" />
-                  <div className="p-6">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-navy-foreground/70">Continue where you left off</p>
-                    <p className="mt-1 text-xl font-bold">{top.c.title}</p>
-                    <p className="mt-1 text-sm text-navy-foreground/80">Next: {lessonTitle(top.c, top.resume)}</p>
-                    <div className="mt-4 flex items-center gap-3"><div className="h-2 flex-1 overflow-hidden rounded-full bg-navy-foreground/20"><div className="h-full rounded-full bg-gold" style={{ width: `${top.p.percent}%` }} /></div><span className="text-sm">{top.p.percent}%</span></div>
-                    <Link to="/learn/$slug/$lessonId" params={{ slug: top.c.slug, lessonId: top.resume }} className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-primary-foreground px-5 text-sm font-semibold text-navy hover:bg-secondary">
-                      <PlayCircle className="h-4 w-4" /> Continue Learning
-                    </Link>
-                  </div>
-                </div>
-              </section>
-            )}
+          ) : (
+            <div className="space-y-8 sm:space-y-10">
+              {/* M-3: Spotlight Continue Learning Card (State B) */}
+              {top && (
+                <ContinueLearningCard
+                  course={top.c}
+                  resumeLessonId={top.resume}
+                  nextLessonTitle={getLessonName(top.c, top.resume)}
+                  progressPercent={top.p.percent}
+                  completedLessonsCount={top.p.done}
+                  totalLessonsCount={top.p.total}
+                />
+              )}
 
-            <section>
-              <h2 className="text-xl font-bold">In progress</h2>
-              {inProgress.length ? (
-                <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {inProgress.map(({ c, p, resume }) => (
-                    <div key={c.slug} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card">
-                      <img src={c.thumbnail} alt="" loading="lazy" className="aspect-[16/9] w-full border-b border-border object-cover" />
-                      <div className="flex flex-1 flex-col p-5">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-primary">{c.category}</p>
-                        <Link to="/courses/$slug" params={{ slug: c.slug }} className="mt-1 font-bold leading-snug hover:text-primary">{c.title}</Link>
-                        <p className="mt-1 text-sm text-muted-foreground">{c.instructor.name}</p>
-                        <div className="mt-4 flex items-center gap-3"><Bar percent={p.percent} /><span className="text-sm font-semibold">{p.percent}%</span></div>
-                        <p className="mt-1 text-xs text-muted-foreground">{p.done} of {p.total} lessons complete</p>
-                        <Link to="/learn/$slug/$lessonId" params={{ slug: c.slug, lessonId: resume }} className="mt-5 inline-flex h-10 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-                          {p.done || s.last[c.slug] ? "Continue Learning" : "Start Course"}
-                        </Link>
-                      </div>
+              <div className="space-y-8">
+                {/* In Progress Courses (State B) */}
+                <section aria-labelledby="in-progress-heading">
+                  <div className="flex items-end justify-between pb-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="grid h-9 w-9 place-items-center rounded-full bg-[oklch(0.93_0.04_258)] text-primary"
+                      >
+                        <GraduationCap className="h-4 w-4" />
+                      </span>
+                      <h2
+                        id="in-progress-heading"
+                        className="font-display text-2xl font-bold text-navy sm:text-[28px]"
+                      >
+                        In Progress Courses
+                      </h2>
                     </div>
-                  ))}
-                </div>
-              ) : <p className="mt-3 text-sm text-muted-foreground">Nothing in progress — great work!</p>}
-            </section>
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                      {inProgress.length} {inProgress.length === 1 ? "course" : "courses"}
+                    </span>
+                  </div>
 
-            {recent.length > 0 && (
-              <section>
-                <h2 className="text-xl font-bold">Recently accessed</h2>
-                <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
-                  {recent.slice(0, 4).map(({ c, p }) => (
-                    <li key={c.slug}>
-                      <Link to="/learn/$slug/$lessonId" params={{ slug: c.slug, lessonId: s.last[c.slug]! }} className="flex items-center gap-4 p-4 transition hover:bg-muted">
-                        <PlayCircle className="h-5 w-5 shrink-0 text-primary" />
-                        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{lessonTitle(c, s.last[c.slug]!)}</p><p className="truncate text-xs text-muted-foreground">{c.title}</p></div>
-                        <span className="text-sm text-muted-foreground">{p.percent}%</span>
+                  {inProgress.length > 0 ? (
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      {inProgress.map(({ c, p, resume }) => (
+                        <div
+                          key={c.slug}
+                          className="group flex items-center gap-4 rounded-[22px] border border-border bg-card p-2 pr-4 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-hover"
+                        >
+                          <div
+                            aria-hidden
+                            className={`h-24 w-24 shrink-0 rounded-[16px] ${coursePattern(c.slug)}`}
+                          />
+
+                          <div className="min-w-0 flex-1 py-1">
+                            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-primary">
+                              {c.category}
+                            </p>
+                            <Link
+                              to="/courses/$slug"
+                              params={{ slug: c.slug }}
+                              className="font-display mt-0.5 line-clamp-1 text-base font-bold leading-snug text-foreground transition-colors hover:text-primary"
+                            >
+                              {c.title}
+                            </Link>
+                            <p className="line-clamp-1 text-xs text-muted-foreground">
+                              {c.instructor.name}
+                            </p>
+
+                            <div className="mt-2 flex items-center gap-2">
+                              <ProgressBar percent={p.percent} />
+                              <span className="text-xs font-bold text-foreground">
+                                {p.percent}%
+                              </span>
+                            </div>
+
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                {p.done} of {p.total} lessons complete
+                              </p>
+                              <Link
+                                to="/learn/$slug/$lessonId"
+                                params={{ slug: c.slug, lessonId: resume }}
+                                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-navy px-3 text-xs font-semibold text-navy-foreground transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              >
+                                <PlayCircle className="h-3.5 w-3.5" />
+                                {p.done || lastMap[c.slug] ? "Continue Learning" : "Start Course"}
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-[22px] border border-border bg-[oklch(0.95_0.05_152)] p-6 text-center">
+                      <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
+                      <p className="mt-2 text-sm font-semibold text-foreground">
+                        All enrolled courses are completed!
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Great job! Browse the catalog to start a new course.
+                      </p>
+                      <Link
+                        to="/courses"
+                        className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-full bg-navy px-5 text-sm font-semibold text-navy-foreground hover:bg-primary"
+                      >
+                        Explore Catalog
                       </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+                    </div>
+                  )}
+                </section>
 
-            <section>
-              <h2 className="text-xl font-bold">Completed</h2>
-              {done.length ? (
-                <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-                  {done.map(({ c }) => (
-                    <li key={c.slug} className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
-                      <CheckCircle2 className="h-6 w-6 shrink-0 text-success" />
-                      <div className="flex-1"><p className="font-semibold">{c.title}</p><p className="text-xs text-muted-foreground">All lessons complete</p></div>
-                      <Link to="/learn/$slug/$lessonId" params={{ slug: c.slug, lessonId: "1-1" }} className="text-sm font-semibold text-primary">Review</Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="mt-3 text-sm text-muted-foreground">Finish every lesson in a course and it will appear here.</p>}
-            </section>
-          </>
-        )}
+                {/* Completed Courses Section (State C) */}
+                <section aria-labelledby="completed-heading">
+                  <div className="flex items-end justify-between pb-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="grid h-9 w-9 place-items-center rounded-full bg-[oklch(0.95_0.07_95)] text-[oklch(0.45_0.12_80)]"
+                      >
+                        <Award className="h-4 w-4" />
+                      </span>
+                      <h2
+                        id="completed-heading"
+                        className="font-display text-2xl font-bold text-navy sm:text-[28px]"
+                      >
+                        Completed Courses
+                      </h2>
+                    </div>
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                      {done.length} {done.length === 1 ? "course" : "courses"}
+                    </span>
+                  </div>
+
+                  {done.length > 0 ? (
+                    <ul className="mt-4 grid gap-4 sm:grid-cols-2" role="list">
+                      {done.map(({ c }) => (
+                        <li
+                          key={c.slug}
+                          className="flex flex-col justify-between rounded-[22px] border border-border bg-card p-4 shadow-card sm:p-5"
+                        >
+                          <div className="flex items-start gap-3">
+                            <span
+                              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] text-navy ${coursePattern(c.slug)}`}
+                            >
+                              <CheckCircle2 className="h-5 w-5 rounded-full bg-white" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="font-display line-clamp-1 text-base font-bold text-foreground">
+                                {c.title}
+                              </h3>
+                              <p className="text-xs text-muted-foreground">{c.instructor.name}</p>
+                              <span className="mt-2 inline-block rounded-full bg-[oklch(0.93_0.07_152)] px-2.5 py-0.5 text-[11px] font-semibold text-[oklch(0.42_0.13_152)]">
+                                100% Completed • All lessons finished
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="mt-4 flex items-center justify-end gap-2 text-xs font-semibold">
+                            <Link
+                              to="/learn/$slug/$lessonId"
+                              params={{ slug: c.slug, lessonId: "1-1" }}
+                              className="inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-foreground hover:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            >
+                              Review
+                            </Link>
+                            <Link
+                              to="/certificates"
+                              className="inline-flex h-9 items-center gap-1 rounded-full bg-navy px-4 text-navy-foreground hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            >
+                              <Award className="h-3.5 w-3.5 text-(--color-gold)" />
+                              Certificate
+                            </Link>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="mt-4">
+                      <FirstCertificateNudge closest={closestToCertificate} />
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Sidebar: overview stats, weekly goal, recent activity and quick links */}
+        <aside aria-label="Learning overview" className="min-w-0 space-y-6">
+          {/* M-2: Statistics */}
+          <LearningStats
+            enrolledCount={enrolled.length}
+            lessonsDoneCount={lessonsDone}
+            completedCount={done.length}
+            inProgressCount={inProgress.length}
+          />
+
+          {enrolled.length > 0 && (
+            <>
+              {/* M-5: Learning Goals Panel */}
+              <LearningGoalsPanel
+                totalLessonsDone={lessonsDone}
+                completedCoursesCount={done.length}
+                nextMilestone={nextMilestone}
+              />
+
+              {/* M-4: Learning Activity Panel (State D) */}
+              <LearningActivityPanel items={recentActivityItems} />
+            </>
+          )}
+
+          <QuickLinks hasEnrollments={enrolled.length > 0} />
+        </aside>
       </div>
     </div>
   );

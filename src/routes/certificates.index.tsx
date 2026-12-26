@@ -1,16 +1,54 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Award, CheckCircle2, Circle } from "lucide-react";
+import type { ReactNode } from "react";
+import { Award, CheckCircle2, ChevronRight, Circle, Clock, Compass, FileCheck2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { bestAttempt, eligibility, getQuiz, requestCertificate, useAllCourses, usePlatform } from "@/data/platform";
 import { courseProgress } from "@/data/courses";
 import { useAuth } from "@/hooks/use-auth";
 import { useLearner } from "@/hooks/use-enrollment";
-import { btn, btnOutline, card, Empty, fmtDate, PageHeader, RequireRole } from "@/components/studio/ui";
+import { fmtDate, RequireRole } from "@/components/studio/ui";
+import { coursePattern } from "@/components/home/course-art";
+import homeCss from "@/components/home/home.css?url";
 
 export const Route = createFileRoute("/certificates/")({
-  head: () => ({ meta: [{ title: "Certificates — JAIN FET Learning Hub" }, { name: "description", content: "Your course-completion certificates and eligibility." }] }),
+  head: () => ({
+    meta: [{ title: "Certificates — JAIN FET Learning Hub" }, { name: "description", content: "Your course-completion certificates and eligibility." }],
+    // Homepage look: scoped palette, course patterns and the display face.
+    links: [
+      { rel: "stylesheet", href: homeCss },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&display=swap" },
+    ],
+  }),
   component: () => <RequireRole roles={["learner", "creator", "reviewer", "admin"]}><Certificates /></RequireRole>,
 });
+
+const pillNavy =
+  "inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-navy px-5 text-sm font-semibold text-navy-foreground transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
+const pillOutline =
+  "inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-5 text-sm font-semibold text-navy transition hover:border-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
+function SectionTitle({ id, icon, tint, title, count, unit = "course" }: { id: string; icon: ReactNode; tint: string; title: string; count: number; unit?: string }) {
+  return (
+    <div className="flex items-end justify-between pb-1">
+      <div className="flex items-center gap-2">
+        <span aria-hidden className={`grid h-9 w-9 place-items-center rounded-full ${tint}`}>{icon}</span>
+        <h2 id={id} className="font-display text-2xl font-bold text-navy sm:text-[28px]">{title}</h2>
+      </div>
+      <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+        {count} {count === 1 ? unit : `${unit}s`}
+      </span>
+    </div>
+  );
+}
+
+function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return (
+    <li className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${ok ? "bg-(--h-grn-l) text-[oklch(0.42_0.13_152)]" : "bg-muted text-muted-foreground"}`}>
+      {ok ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : <Circle className="h-3.5 w-3.5" aria-hidden />}
+      {children}
+    </li>
+  );
+}
 
 function Certificates() {
   const { user } = useAuth();
@@ -18,14 +56,84 @@ function Certificates() {
   const learner = useLearner();
   const courses = useAllCourses().filter((c) => learner.enrolled.includes(c.slug));
   const mine = state.certificates.filter((c) => c.learnerId === user!.id);
+  const issued = mine.filter((m) => m.status === "issued");
+  const awaiting = mine.filter((m) => m.status === "requested").length;
 
   return (
-    <div>
-      <PageHeader eyebrow="Certificates" title="Your certificates" subtitle="Certificates are issued after the university authorises your completion. Pilot rule: finish every lesson and pass the assessment." />
-      <div className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6">
-        <section>
-          <h2 className="text-xl font-bold">Eligibility</h2>
-          {!courses.length ? <div className="mt-4"><Empty title="No enrolled courses" body="Enroll in a course to start working toward a certificate."><Link to="/courses" className={btn}>Explore Courses</Link></Empty></div> : (
+    <div className="home min-h-screen bg-background">
+      <div className="mx-auto max-w-7xl space-y-8 px-2 pb-16 pt-2 sm:space-y-10 sm:px-4 sm:pt-3">
+        {/* Hero */}
+        <section aria-labelledby="cert-title" className="relative overflow-hidden rounded-[28px] bg-primary p-6 text-white sm:p-10">
+          <div aria-hidden className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 -rotate-6 lg:block">
+            <div className="relative h-36 w-52 rounded-[18px] bg-white p-4 shadow-xl">
+              <div className="pat-python h-3 w-full rounded-full" />
+              <div className="mx-auto mt-4 grid h-10 w-10 place-items-center rounded-full bg-(--h-yel) text-navy"><Award className="h-5 w-5" /></div>
+              <div className="mx-auto mt-3 h-2 w-28 rounded-full bg-navy/80" />
+              <div className="mx-auto mt-2 h-1.5 w-20 rounded-full bg-muted" />
+            </div>
+            <div className="pat-dsa absolute -bottom-6 -left-8 h-16 w-16 rounded-[14px] shadow-lg" />
+            <div className="pat-git absolute -right-6 -top-6 h-14 w-14 rounded-[14px] shadow-lg" />
+          </div>
+          <div className="relative max-w-2xl lg:pr-10">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-semibold text-navy">Certificates</span>
+              <span className="text-xs font-medium text-white/75">JAIN FET Academic Hub</span>
+            </div>
+            <h1 id="cert-title" className="font-display mt-4 text-[clamp(32px,3.6vw,50px)] font-bold leading-[0.98]">
+              Your <span className="text-(--h-yel)">certificates</span>
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
+              Certificates are issued after the university authorises your completion. Pilot rule: finish every lesson and pass the assessment.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-(--h-yel) px-3 py-1.5 text-navy"><Award className="h-3.5 w-3.5" />{issued.length} issued</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-white"><Clock className="h-3.5 w-3.5" />{awaiting} awaiting authorisation</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-white"><FileCheck2 className="h-3.5 w-3.5" />{courses.length} enrolled</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Issued certificates first: they're the reward */}
+        {issued.length > 0 && (
+          <section aria-labelledby="issued-heading">
+            <SectionTitle id="issued-heading" icon={<Award className="h-4 w-4" />} tint="bg-[oklch(0.95_0.07_95)] text-[oklch(0.45_0.12_80)]" title="Issued" count={issued.length} unit="certificate" />
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
+              {issued.map((m) => (
+                <li key={m.id} className="group relative overflow-hidden rounded-[22px] border border-border bg-(--h-yel-l) p-5 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-hover">
+                  <div aria-hidden className={`absolute inset-x-0 top-0 h-2 ${coursePattern(m.slug)}`} />
+                  <div className="flex items-start gap-3">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-(--h-yel) text-navy"><Award className="h-6 w-6" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[oklch(0.45_0.12_80)]">Certificate of completion</p>
+                      <h3 className="font-display mt-0.5 line-clamp-2 text-lg font-bold leading-snug text-navy">{m.courseTitle}</h3>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex items-end justify-between gap-3">
+                    <div className="min-w-0 text-xs text-muted-foreground">
+                      <p className="truncate font-mono text-navy/80">{m.id}</p>
+                      <p>Issued {fmtDate(m.issuedAt)}</p>
+                    </div>
+                    <Link to="/certificates/$certId" params={{ certId: m.id }} className={pillNavy}>
+                      Open <ChevronRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Eligibility */}
+        <section aria-labelledby="eligibility-heading">
+          <SectionTitle id="eligibility-heading" icon={<ShieldCheck className="h-4 w-4" />} tint="bg-[oklch(0.93_0.04_258)] text-primary" title="Eligibility" count={courses.length} />
+          {!courses.length ? (
+            <div className="home-dots mt-4 rounded-[28px] border border-border bg-card p-8 text-center sm:p-14">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-(--h-yel) text-navy"><Award className="h-7 w-7" /></div>
+              <h3 className="font-display mt-4 text-[clamp(24px,3vw,32px)] font-bold leading-tight text-navy">No enrolled courses</h3>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">Enroll in a course to start working toward a certificate.</p>
+              <Link to="/courses" className={`${pillNavy} mt-6 h-12 px-6`}><Compass className="h-4 w-4" />Explore Courses</Link>
+            </div>
+          ) : (
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {courses.map((c) => {
                 const p = courseProgress(c, learner.completed[c.slug]);
@@ -34,35 +142,52 @@ function Certificates() {
                 const el = eligibility({ totalLessons: p.total, doneLessons: p.done, hasQuiz: !!quiz, quizPassed: !!best?.passed });
                 const cert = mine.find((m) => m.slug === c.slug && m.status !== "rejected");
                 return (
-                  <div key={c.slug} className={card}>
-                    <p className="font-semibold">{c.title}</p>
-                    <ul className="mt-3 space-y-1.5 text-sm">
-                      <li className="flex items-center gap-2">{p.done === p.total ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}Lessons {p.done}/{p.total}</li>
-                      {quiz ? <li className="flex items-center gap-2">{best?.passed ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}Assessment {best ? `best ${best.score}% (pass ${quiz.passMark}%)` : "not attempted"}</li> : <li className="text-xs text-muted-foreground">No assessment required for this course.</li>}
-                    </ul>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {quiz && !best?.passed && <Link to="/learn/$slug/quiz" params={{ slug: c.slug }} className={btnOutline}>Take assessment</Link>}
-                      {cert?.status === "issued" ? <Link to="/certificates/$certId" params={{ certId: cert.id }} className={btn}>View certificate</Link>
-                        : cert?.status === "requested" ? <span className="rounded-full bg-warning/15 px-3 py-1 text-xs font-semibold text-warning">Awaiting university authorisation</span>
-                        : <button className={btn} disabled={!el.eligible} onClick={() => { const e = requestCertificate(user!, c, best?.score); e ? toast.error(e) : toast.success("Certificate requested", { description: "An administrator will review it." }); }}>Request certificate</button>}
+                  <div key={c.slug} className="flex gap-4 rounded-[22px] border border-border bg-card p-2 pr-4 shadow-card">
+                    <div aria-hidden className={`hidden w-24 shrink-0 rounded-[16px] sm:block ${coursePattern(c.slug)}`} />
+                    <div className="min-w-0 flex-1 py-2 pl-2 sm:pl-0">
+                      <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-primary">{c.category}</p>
+                      <p className="font-display mt-0.5 line-clamp-1 text-base font-bold leading-snug text-foreground">{c.title}</p>
+
+                      <div className="mt-2 flex items-center gap-2">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100} aria-label={`Lessons: ${p.percent}%`}>
+                          <div className="h-full rounded-full bg-[oklch(0.72_0.17_152)]" style={{ width: `${p.percent}%` }} />
+                        </div>
+                        <span className="text-xs font-bold text-foreground">{p.percent}%</span>
+                      </div>
+
+                      <ul className="mt-3 flex flex-wrap gap-1.5">
+                        <Check ok={p.done === p.total}>Lessons {p.done}/{p.total}</Check>
+                        {quiz ? (
+                          <Check ok={!!best?.passed}>Assessment {best ? `best ${best.score}% (pass ${quiz.passMark}%)` : "not attempted"}</Check>
+                        ) : (
+                          <li className="inline-flex items-center rounded-full bg-(--h-blue-xl) px-2.5 py-1 text-xs font-semibold text-muted-foreground">No assessment required</li>
+                        )}
+                      </ul>
+
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        {quiz && !best?.passed && <Link to="/learn/$slug/quiz" params={{ slug: c.slug }} className={pillOutline}>Take assessment</Link>}
+                        {cert?.status === "issued" ? (
+                          <Link to="/certificates/$certId" params={{ certId: cert.id }} className={pillNavy}><Award className="h-4 w-4 text-(--color-gold)" />View certificate</Link>
+                        ) : cert?.status === "requested" ? (
+                          <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-(--h-yel-l) px-4 text-xs font-semibold text-[oklch(0.45_0.12_80)]"><Clock className="h-3.5 w-3.5" />Awaiting university authorisation</span>
+                        ) : (
+                          <button
+                            className={pillNavy}
+                            disabled={!el.eligible}
+                            onClick={() => { const e = requestCertificate(user!, c, best?.score); e ? toast.error(e) : toast.success("Certificate requested", { description: "An administrator will review it." }); }}
+                          >
+                            Request certificate
+                          </button>
+                        )}
+                      </div>
+                      {!el.eligible && <p className="mt-2 text-xs text-muted-foreground">{el.reasons.join(" ")}</p>}
                     </div>
-                    {!el.eligible && <p className="mt-2 text-xs text-muted-foreground">{el.reasons.join(" ")}</p>}
                   </div>
                 );
               })}
             </div>
           )}
         </section>
-        {mine.some((m) => m.status === "issued") && (
-          <section>
-            <h2 className="text-xl font-bold">Issued</h2>
-            <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
-              {mine.filter((m) => m.status === "issued").map((m) => (
-                <li key={m.id} className="flex items-center gap-4 px-5 py-4"><Award className="h-6 w-6 text-primary" /><div className="flex-1"><p className="font-semibold">{m.courseTitle}</p><p className="text-xs text-muted-foreground">{m.id} · {fmtDate(m.issuedAt)}</p></div><Link to="/certificates/$certId" params={{ certId: m.id }} className={btnOutline}>Open</Link></li>
-              ))}
-            </ul>
-          </section>
-        )}
       </div>
     </div>
   );

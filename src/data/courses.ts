@@ -1,3 +1,4 @@
+﻿
 import python from "@/assets/course-python.jpg";
 import dsa from "@/assets/course-dsa.jpg";
 import mern from "@/assets/course-mern.jpg";
@@ -8,10 +9,15 @@ import git from "@/assets/course-git.jpg";
 export type Level = "Beginner" | "Intermediate" | "Advanced";
 export type CourseType = "Faculty Course" | "Student Creator";
 
-export interface LessonResource { title: string; url: string }
+export interface LessonResource {
+  title: string;
+  url: string;
+}
+
 export interface Lesson {
   title: string;
   minutes: number;
+  backendId?: string | undefined;
   /** Optional real content (set for creator-published courses). */
   kind?: "video" | "reading" | "quiz" | undefined;
   description?: string | undefined;
@@ -20,12 +26,19 @@ export interface Lesson {
   resources?: LessonResource[] | undefined;
   transcript?: string | undefined;
 }
-export interface Module { title: string; lessons: Lesson[] }
+
+export interface Module {
+  title: string;
+  lessons: Lesson[];
+}
+
 export interface Course {
   slug: string;
+  backendId?: string | undefined;
   title: string;
   category: string;
   level: Level;
+  /** Zero represents a self-paced course without a fixed duration. */
   weeks: number;
   type: CourseType;
   instructor: { name: string; role: string };
@@ -208,7 +221,7 @@ export const courses: Course[] = [
 export const getCourse = (slug: string) => courses.find((c) => c.slug === slug);
 
 export const durationBuckets = [
-  { id: "short", label: "Under 5 weeks", test: (w: number) => w < 5 },
+  { id: "short", label: "Under 5 weeks", test: (w: number) => w > 0 && w < 5 },
   { id: "medium", label: "5–8 weeks", test: (w: number) => w >= 5 && w <= 8 },
   { id: "long", label: "Over 8 weeks", test: (w: number) => w > 8 },
 ] as const;
@@ -243,20 +256,38 @@ export function filterCourses(list: Course[], f: CourseFilters): Course[] {
   );
 }
 
-export interface FlatLesson extends Lesson { id: string; moduleIndex: number; moduleTitle: string; index: number }
+export interface FlatLesson extends Lesson {
+  id: string;
+  moduleIndex: number;
+  moduleTitle: string;
+  index: number;
+}
 
 export function flattenLessons(course: Course): FlatLesson[] {
   const out: FlatLesson[] = [];
   course.modules.forEach((m, mi) =>
-    m.lessons.forEach((l, li) => out.push({ ...l, id: `${mi + 1}-${li + 1}`, moduleIndex: mi, moduleTitle: m.title, index: out.length })),
+    m.lessons.forEach((l, li) =>
+      out.push({
+        ...l,
+        id: `${mi + 1}-${li + 1}`,
+        moduleIndex: mi,
+        moduleTitle: m.title,
+        index: out.length,
+      }),
+    ),
   );
   return out;
 }
 
+/** Calculate course progress from completed lesson IDs. */
 export function courseProgress(course: Course, completed: string[] = []) {
   const all = flattenLessons(course);
   const done = all.filter((l) => completed.includes(l.id)).length;
-  return { done, total: all.length, percent: all.length ? Math.round((done / all.length) * 100) : 0 };
+  return {
+    done,
+    total: all.length,
+    percent: all.length ? Math.round((done / all.length) * 100) : 0,
+  };
 }
 
 /** Lesson to resume: last visited, else first incomplete, else first. */
@@ -270,13 +301,24 @@ export function lessonContent(course: Course, lesson: FlatLesson) {
   if (lesson.description || lesson.videoUrl || lesson.resources?.length || lesson.transcript) {
     return {
       description: lesson.description || `Lesson from "${lesson.moduleTitle}" in ${course.title}.`,
-      resources: (lesson.resources ?? []).map((r) => ({ title: r.title, kind: "Link", meta: r.url, url: r.url })),
+      resources: (lesson.resources ?? []).map((r) => ({
+        title: r.title,
+        kind: "Link",
+        meta: r.url,
+        url: r.url,
+      })),
       transcript: (lesson.transcript ?? "")
-        .split("\n").map((l) => l.trim()).filter(Boolean)
-        .map((l) => { const m = l.match(/^\[?(\d{1,2}:\d{2})\]?\s*(.*)$/); return (m ? [m[1], m[2]] : ["", l]) as [string, string]; }),
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => {
+          const m = l.match(/^\[?(\d{1,2}:\d{2})\]?\s*(.*)$/);
+          return (m ? [m[1], m[2]] : ["", l]) as [string, string];
+        }),
       real: true as const,
     };
   }
+
   return {
     real: false as const,
     description: `In this lesson from "${lesson.moduleTitle}", ${course.instructor.name} walks through ${lesson.title.toLowerCase().replace(/\.$/, "")} with worked examples tied to ${course.title}. Watch the video, review the resources and mark the lesson complete when you are ready to move on.`,

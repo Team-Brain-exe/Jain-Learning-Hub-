@@ -1,4 +1,4 @@
-
+﻿
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -7,8 +7,11 @@ from app.database import Base, engine, SessionLocal
 # Database models
 from app.models.user import User
 from app.models.upload_permission import VerifiedFaculty, UploadPermission
+from app.models.permission_proposal_document import PermissionProposalDocument
+from app.models.faculty_invitation import FacultyInvitation
 from app.models.course import Course, Module, Lesson, MediaAsset
 from app.models.ai_review import AIReviewJob, AIFinding
+from app.models.faculty_verification import FacultyVerificationRequest
 from app.models.learning import (
     Enrollment,
     LessonProgress,
@@ -17,10 +20,13 @@ from app.models.learning import (
     QuizAttempt,
 )
 from app.models.certificate import Certificate
+from app.models.reviewer_notification import ReviewerNotification
 
 # API routers
+from app.routers import faculty_verification
 from app.routers import (
     upload_permissions,
+    proposal_documents,
     courses,
     uploads,
     learning,
@@ -157,10 +163,13 @@ def health_check():
 
 # Authentication API
 app.include_router(auth.router)
+app.include_router(faculty_verification.router)
 
 
 # Faculty consent API
 app.include_router(upload_permissions.router)
+app.include_router(proposal_documents.router)
+
 
 
 # Haripriya's existing APIs

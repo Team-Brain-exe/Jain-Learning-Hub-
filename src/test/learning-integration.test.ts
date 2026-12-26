@@ -1,3 +1,4 @@
+
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   fetchCourses,
@@ -151,6 +152,28 @@ describe("Phase 2: Courses, enrollment and learning integration", () => {
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
         }
+
+        if (String(url).includes("/api/courses")) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: "course_synced_99",
+                creator_id: "student_creator",
+                permission_id: "permission_99",
+                title: "Synced Course",
+                slug: "course_synced_99",
+                category: "Cloud",
+                level: "beginner",
+                status: "PUBLISHED",
+                created_at: "2026-01-01T00:00:00Z",
+                updated_at: "2026-01-02T00:00:00Z",
+                modules: [],
+              },
+            ]),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+
         return new Response("Not found", { status: 404 });
       });
 
@@ -269,8 +292,16 @@ describe("Phase 2: Courses, enrollment and learning integration", () => {
         );
       });
 
-      const res = await submitQuizAttempt("quiz-01", { "q-1": 0 });
-      expect(requestBody.answers).toEqual({ "q-1": 0 });
+      const answers = [
+        {
+          question_id: "q-1",
+          selected_option_index: 0,
+        },
+      ];
+
+      const res = await submitQuizAttempt("quiz-01", answers);
+
+      expect(requestBody.answers).toEqual(answers);
       expect(res.passed).toBe(true);
       expect(res.score_percentage).toBe(100);
     });

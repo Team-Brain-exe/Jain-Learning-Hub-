@@ -1,3 +1,4 @@
+
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import React from "react";
@@ -20,7 +21,6 @@ import {
 import {
   apiRequest,
   loginWithPassword,
-  fetchCurrentUser,
   getStoredToken,
   setStoredToken,
   TOKEN_STORAGE_KEY,
@@ -28,6 +28,11 @@ import {
 } from "@/lib/api-client";
 import { platform, homeFor } from "@/data/platform";
 import { RequireRole } from "@/components/studio/ui";
+
+function AuthState() {
+  const { isRestoring, isSignedIn } = useAuth();
+  return <p>{`${isRestoring}:${isSignedIn}`}</p>;
+}
 
 function renderWithRouter(ui: React.ReactElement) {
   const root = createRootRoute({ component: Outlet });
@@ -123,19 +128,13 @@ describe("Phase 1: Auth & API client integration", () => {
   });
 
   describe("Role mapping", () => {
-    it("maps backend roles correctly to frontend roles", () => {
+    it("maps backend roles correctly without inheriting local demo roles", () => {
       expect(mapBackendRole("student")).toBe("learner");
       expect(mapBackendRole("faculty")).toBe("reviewer");
       expect(mapBackendRole("admin")).toBe("admin");
 
-      // Preserves creator status if user was already a creator
-      const creatorUser = {
-        id: "student_creator",
-        name: "Creator",
-        email: "c@jain.edu",
-        role: "creator" as const,
-      };
-      expect(mapBackendRole("student", creatorUser)).toBe("creator");
+      // Unknown backend roles must not inherit local creator privileges.
+      expect(mapBackendRole("unknown")).toBe("learner");
     });
 
     it("maps routes correctly for each mapped role", () => {
@@ -171,10 +170,43 @@ describe("Phase 1: Auth & API client integration", () => {
       expect(user.name).toBe("Aarav Sharma");
       expect(getStoredToken()).toBe("jwt-student-token");
 
-      // Check platform users list contains the signed-in user
       const foundInPlatform = platform.get().users.find((u) => u.id === "student_101");
       expect(foundInPlatform).toBeDefined();
       expect(foundInPlatform?.role).toBe("learner");
+    });
+
+    it("does not give a backend student demo creator privileges when emails match", async () => {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+        const urlStr = String(url);
+
+        if (urlStr.includes("/api/auth/login")) {
+          return new Response(
+            JSON.stringify({
+              access_token: "jwt-matching-email-token",
+              token_type: "bearer",
+              role: "student",
+              name: "Registered Student",
+              user_id: "u-creator",
+            }),
+            {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            },
+          );
+        }
+
+        return new Response("Not found", { status: 404 });
+      });
+
+      const user = await signIn(
+        "creator@demo.jain.edu",
+        "TestPassword123!",
+      );
+
+      expect(user.id).toBe("u-creator");
+      expect(user.role).toBe("learner");
+      expect(platform.get().users.find((u) => u.id === "u-creator")?.role)
+        .toBe("learner");
     });
 
     it("successfully signs in faculty and maps to reviewer", async () => {
@@ -254,11 +286,16 @@ describe("Phase 1: Auth & API client integration", () => {
         return new Response("Not found", { status: 404 });
       });
 
-      const user = await initializeAuth();
+      const restoration = initializeAuth();
+      render(<AuthState />);
+      expect(screen.getByText("true:false")).toBeInTheDocument();
+
+      const user = await act(() => restoration);
       expect(user).not.toBeNull();
       expect(user?.id).toBe("student_101");
       expect(user?.role).toBe("learner");
       expect(getStoredToken()).toBe("valid-active-token");
+      expect(screen.getByText("false:true")).toBeInTheDocument();
     });
 
     it("clears token and signs out on expired token during initializeAuth", async () => {
@@ -271,9 +308,55 @@ describe("Phase 1: Auth & API client integration", () => {
         );
       });
 
-      const user = await initializeAuth();
+      const restoration = initializeAuth();
+      render(<AuthState />);
+      expect(screen.getByText("true:false")).toBeInTheDocument();
+
+      const user = await act(() => restoration);
       expect(user).toBeNull();
       expect(getStoredToken()).toBeNull();
+      expect(screen.getByText("false:false")).toBeInTheDocument();
+    });
+
+    it("finishes restoration without changing a demo session when no backend token exists", async () => {
+      signInDemo("u-creator");
+
+      const user = await initializeAuth();
+      render(<AuthState />);
+
+      expect(user).toBeNull();
+      expect(screen.getByText("false:true")).toBeInTheDocument();
+    });
+
+    it("deduplicates concurrent restoration requests", async () => {
+      setStoredToken("valid-active-token");
+
+      let resolveResponse: ((response: Response) => void) | undefined;
+      const pendingResponse = new Promise<Response>((resolve) => {
+        resolveResponse = resolve;
+      });
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockReturnValue(pendingResponse);
+
+      const first = initializeAuth();
+      const second = initializeAuth();
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      resolveResponse?.(
+        new Response(
+          JSON.stringify({
+            id: "student_101",
+            name: "Aarav Sharma",
+            email: "student101@example.com",
+            role: "student",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      await act(async () => {
+        await Promise.all([first, second]);
+      });
     });
 
     it("signOut clears token and auth state completely", async () => {
@@ -305,7 +388,7 @@ describe("Phase 1: Auth & API client integration", () => {
     });
 
     it("blocks unauthorized roles with role mismatch message", async () => {
-      signInDemo("u-learner"); // Role: learner
+      signInDemo("u-learner");
 
       await act(async () => {
         renderWithRouter(
@@ -320,7 +403,7 @@ describe("Phase 1: Auth & API client integration", () => {
     });
 
     it("allows authorized users to view protected content", async () => {
-      signInDemo("u-admin"); // Role: admin
+      signInDemo("u-admin");
 
       await act(async () => {
         renderWithRouter(
