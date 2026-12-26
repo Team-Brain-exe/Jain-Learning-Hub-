@@ -60,7 +60,7 @@ const SUBJECT_TONES = [
 
 const roleLinks = {
   creator: [{ to: "/creator", label: "Creator Studio" }],
-  reviewer: [{ to: "/faculty", label: "Review Queue" }],
+  reviewer: [{ to: "/faculty/consents", label: "Upload Permissions & Consent" }],
   admin: [{ to: "/admin", label: "Admin" }, { to: "/faculty", label: "Review Queue" }],
   learner: [],
 } as const;
@@ -98,11 +98,10 @@ export function SiteHeader() {
   return (
     <header className={`sticky top-0 z-40 px-2 pt-2 transition-colors sm:px-4 sm:pt-3 ${scrolled ? "bg-linear-to-b from-background from-60% to-transparent" : ""}`}>
       <div
-        className={`mx-auto flex h-14 items-center gap-1.5 rounded-full border bg-card pl-1.5 pr-1.5 w-fit max-w-full transition-[box-shadow,border-color] duration-300 sm:h-16 sm:gap-3 sm:pl-2 ${
-          scrolled
-            ? "border-border shadow-[0_10px_30px_oklch(0.3_0.05_258/0.14)]"
-            : "border-border/70 shadow-[0_2px_10px_oklch(0.3_0.05_258/0.06)]"
-        }`}
+        className={`mx-auto flex h-14 items-center gap-1.5 rounded-full border bg-card pl-1.5 pr-1.5 w-fit max-w-full transition-[box-shadow,border-color] duration-300 sm:h-16 sm:gap-3 sm:pl-2 ${scrolled
+          ? "border-border shadow-[0_10px_30px_oklch(0.3_0.05_258/0.14)]"
+          : "border-border/70 shadow-[0_2px_10px_oklch(0.3_0.05_258/0.06)]"
+          }`}
       >
         {/* the drawer only adds links the bar hides on small screens; at lg+ everything is already in the bar */}
         <button aria-label="Open menu" onClick={() => setOpen(true)} className={`${iconBtn} lg:hidden`}><Menu className="h-6 w-6" /></button>
@@ -166,32 +165,38 @@ export function SiteHeader() {
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
-          <Link to="/" hash="paths" className="-ml-1 hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
-            Paths
-          </Link>
+        <Link to="/" hash="paths" className="-ml-1 hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:block">
+          Paths
+        </Link>
         <div className="flex items-center gap-1">
           <Link to="/my-learning" className="hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block">My Learning</Link>
           {showSearch && <Link to="/courses" aria-label="Search" className={`${iconBtn} lg:hidden`}><Search className="h-5 w-5" /></Link>}
+          <Link
+            to="/become-a-creator"
+            className="hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block"
+          >
+            Become a Creator
+          </Link>
           <div className="flex items-center gap-0.5 rounded-full bg-secondary/70 p-0.5">
-          <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden h-9 w-9 hover:bg-card sm:grid`}><CircleHelp className="h-[18px] w-[18px]" /></Link>
-          <Popover>
-            <PopoverTrigger aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`${iconBtn} relative h-9 w-9 hover:bg-card data-[state=open]:bg-card data-[state=open]:text-primary`}>
-              <Bell className="h-[18px] w-[18px]" />
-              {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-card">{unread}</span>}
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-80">
-              <div className="flex items-center justify-between"><p className="text-sm font-semibold">Notifications</p>{unread > 0 && user && <button className="text-xs font-semibold text-primary" onClick={() => markAllRead(user.id)}>Mark all read</button>}</div>
-              {!user && <p className="mt-2 text-sm text-muted-foreground">Sign in to see your notifications.</p>}
-              <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">
-                {notes.slice(0, 15).map((n) => (
-                  <li key={n.id} className={`rounded-md p-2 text-sm ${n.read ? "text-muted-foreground" : "bg-secondary font-medium"}`}>
-                    {n.href ? <Link to={n.href} className="block">{n.text}</Link> : n.text}
-                  </li>
-                ))}
-                {user && !notes.length && <li className="text-sm text-muted-foreground">You're all caught up.</li>}
-              </ul>
-            </PopoverContent>
-          </Popover>
+            <Link to="/about" hash="help" aria-label="Help" className={`${iconBtn} hidden h-9 w-9 hover:bg-card sm:grid`}><CircleHelp className="h-[18px] w-[18px]" /></Link>
+            <Popover>
+              <PopoverTrigger aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={`${iconBtn} relative h-9 w-9 hover:bg-card data-[state=open]:bg-card data-[state=open]:text-primary`}>
+                <Bell className="h-[18px] w-[18px]" />
+                {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground ring-2 ring-card">{unread}</span>}
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80">
+                <div className="flex items-center justify-between"><p className="text-sm font-semibold">Notifications</p>{unread > 0 && user && <button className="text-xs font-semibold text-primary" onClick={() => markAllRead(user.id)}>Mark all read</button>}</div>
+                {!user && <p className="mt-2 text-sm text-muted-foreground">Sign in to see your notifications.</p>}
+                <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">
+                  {notes.slice(0, 15).map((n) => (
+                    <li key={n.id} className={`rounded-md p-2 text-sm ${n.read ? "text-muted-foreground" : "bg-secondary font-medium"}`}>
+                      {n.href ? <Link to={n.href} className="block">{n.text}</Link> : n.text}
+                    </li>
+                  ))}
+                  {user && !notes.length && <li className="text-sm text-muted-foreground">You're all caught up.</li>}
+                </ul>
+              </PopoverContent>
+            </Popover>
           </div>
           {showSearch && (
             <>
