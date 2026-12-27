@@ -71,6 +71,7 @@ const baseCourse: apiClient.BackendCourse = {
 describe("LessonWorkflowPanel", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(apiClient, "fetchLessonVersions").mockResolvedValue([]);
   });
 
   it("creates modules and saves individual lesson drafts incrementally", async () => {
@@ -235,7 +236,7 @@ describe("LessonWorkflowPanel", () => {
     const reload = vi.fn().mockResolvedValue(undefined);
     const futureDate = "2027-01-15T10:30";
 
-    vi.spyOn(apiClient, "fetchLessonVersions").mockResolvedValue([
+    vi.spyOn(apiClient, "fetchLessonVersions").mockImplementation(async (id) => id !== "les-approved" ? [] : [
       {
         id: "ver-app",
         lesson_id: "les-approved",
@@ -301,5 +302,35 @@ describe("LessonWorkflowPanel", () => {
     await waitFor(() => {
       expect(cancelSpy).toHaveBeenCalledWith("ver-app");
     });
+  });
+});
+
+describe("LessonWorkflowPanel on first load", () => {
+  it("shows saved drafts and keeps a live lesson listed as published", async () => {
+    const version = {
+      lesson_id: "les-draft",
+      title: "Linear Search",
+      duration_minutes: 15,
+    };
+    vi.spyOn(apiClient, "fetchLessonVersions").mockImplementation(async (id) =>
+      id === "les-draft"
+        ? [
+            { ...version, id: "v1", version_number: 1, status: "APPROVED", is_live: true },
+            {
+              ...version,
+              id: "v2",
+              version_number: 2,
+              content: "Unpublished rewrite",
+              status: "DRAFT",
+              is_live: false,
+            },
+          ]
+        : [],
+    );
+
+    render(<LessonWorkflowPanel course={baseCourse} onCourseReload={vi.fn()} />);
+
+    expect(await screen.findByDisplayValue("Unpublished rewrite")).toBeInTheDocument();
+    expect(screen.getByText(/^published lessons \(1\)/i)).toBeInTheDocument();
   });
 });

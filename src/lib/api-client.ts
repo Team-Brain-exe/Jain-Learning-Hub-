@@ -83,6 +83,7 @@ export interface BackendCourse {
   created_at: string;
   updated_at: string;
   modules: BackendModule[];
+  has_versioned_lessons?: boolean;
 }
 
 export interface BackendEnrollment {
@@ -1371,5 +1372,29 @@ export function cancelLessonSchedule(versionId: string) {
   return apiRequest<LessonVersionResponse>(
     `/api/lesson-versions/${encodeURIComponent(versionId)}/schedule`,
     { method: "DELETE" },
+  );
+}
+
+export interface PendingLessonReview extends LessonVersionResponse {
+  course_id: string;
+  course_title: string;
+  module_title: string;
+}
+
+export type LessonReviewDecision = "approve" | "reject" | "request_changes";
+
+export function fetchPendingLessonReviews() {
+  return apiRequest<PendingLessonReview[]>("/api/lesson-reviews/pending", {
+    method: "GET",
+  });
+}
+
+export function reviewLessonVersion(
+  versionId: string,
+  payload: { decision: LessonReviewDecision; feedback?: string },
+) {
+  return apiRequest<LessonVersionResponse>(
+    `/api/lesson-versions/${encodeURIComponent(versionId)}/review`,
+    { method: "POST", body: JSON.stringify(payload) },
   );
 }

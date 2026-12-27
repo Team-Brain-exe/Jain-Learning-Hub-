@@ -1,4 +1,8 @@
 ﻿
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -21,6 +25,8 @@ from app.models.learning import (
 )
 from app.models.certificate import Certificate
 from app.models.reviewer_notification import ReviewerNotification
+from app.models.lesson_version import LessonVersion
+from app.services.lesson_service import publish_due
 
 # API routers
 from app.routers import faculty_verification
@@ -33,6 +39,7 @@ from app.routers import (
     certificates,
     auth,
     ai_reviews,
+    lessons,
 )
 
 # Create database tables
@@ -130,8 +137,29 @@ seed_initial_faculty()
 seed_initial_users()
 
 
+def _publish_due_once():
+    with SessionLocal() as db:
+        publish_due(db)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    async def worker():
+        while True:
+            try:
+                await asyncio.to_thread(_publish_due_once)
+            except Exception:
+                logging.getLogger(__name__).exception("Scheduled publishing failed")
+            await asyncio.sleep(60)
+
+    task = asyncio.create_task(worker())
+    yield
+    task.cancel()
+
+
 # Initialize FastAPI
 app = FastAPI(
+    lifespan=lifespan,
     title="JAIN FET Learning Hub API",
     version="1.0.0",
     description=(
@@ -178,3 +206,4 @@ app.include_router(uploads.router)
 app.include_router(learning.router)
 app.include_router(certificates.router)
 app.include_router(ai_reviews.router)
+app.include_router(lessons.router)

@@ -156,6 +156,7 @@ class CourseResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     modules: List[ModuleResponse] = []
+    has_versioned_lessons: bool = False
 
 
 # ----------------- ADMIN COURSE REVIEW SCHEMAS -----------------

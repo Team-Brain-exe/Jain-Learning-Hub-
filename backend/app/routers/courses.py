@@ -19,6 +19,8 @@ from app.models.course import (
     UploadSessionStatus,
 )
 from app.models.ai_review import AIReviewJob
+from app.models.lesson_version import LessonVersion
+from app.services.lesson_service import is_visible
 from app.schemas.course import (
     CourseCreateRequest,
     CourseUpdateRequest,
@@ -62,13 +64,15 @@ def list_courses(
     Only PUBLISHED courses are visible to learners.
     """
     query = db.query(Course).filter(
-        Course.status == CourseLifecycleStatus.PUBLISHED
+        (Course.status == CourseLifecycleStatus.PUBLISHED)
+        | Course.modules.any(Module.lessons.any(
+            Lesson.versions.any(LessonVersion.is_live.is_(True))))
     )
 
     if category:
         query = query.filter(Course.category == category)
 
-    return query.order_by(Course.created_at.desc()).all()
+    return [_learner_view(c) for c in query.order_by(Course.created_at.desc()).all()]
 
 
 @router.get("/me", response_model=List[CourseResponse])
@@ -86,6 +90,15 @@ def list_my_created_courses(
         .order_by(Course.updated_at.desc())
         .all()
     )
+
+
+def _learner_view(course: Course) -> CourseResponse:
+    """Drop lessons that are not published."""
+    data = CourseResponse.model_validate(course)
+    shown = {l.id for m in course.modules for l in m.lessons if is_visible(l, course)}
+    for module in data.modules:
+        module.lessons = [l for l in module.lessons if l.id in shown]
+    return data
 
 
 def _attach_validated_modules(
@@ -419,18 +432,18 @@ def get_course_detail(
             detail="Course not found."
         )
 
-    if course.status != CourseLifecycleStatus.PUBLISHED:
-        if (
-            course.creator_id != user.id
-            and course.faculty_reviewer_id != user.id
-            and user.role != "admin"
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied: This course is not published and can only be viewed by its creator or reviewer."
-            )
+    privileged = user.id in (course.creator_id, course.faculty_reviewer_id) or user.role == "admin"
+    if privileged:
+        return course
 
-    return course
+    view = _learner_view(course)
+    if course.status != CourseLifecycleStatus.PUBLISHED and not any(m.lessons for m in view.modules):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: This course is not published and can only be viewed by its creator or reviewer."
+        )
+
+    return view
 
 
 @router.patch("/{id}", response_model=CourseResponse)
@@ -484,6 +497,11 @@ def update_course(
         setattr(course, field, val)
 
     if modules_payload is not None:
+        if any(l.versions for m in course.modules for l in m.lessons):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This course has versioned lessons. Use the module and lesson APIs.",
+            )
         course.modules.clear()
         db.flush()
 

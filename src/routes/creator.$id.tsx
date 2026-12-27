@@ -248,19 +248,21 @@ function DemoCourseBuilder({ courseId }: { courseId: string }) {
         role="tablist"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-border"
       >
-        {tabs.map((t) => (<button
-          key={t}
-          type="button"
-          role="tab"
-          aria-selected={tab === t}
-          onClick={() => setTab(t)}
-          className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === t
-            ? "border-primary text-primary"
-            : "border-transparent text-muted-foreground hover:text-foreground"
+        {tabs.map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${
+              tab === t
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
-        >
-          {t}
-        </button>
+          >
+            {t}
+          </button>
         ))}
       </div>
 
@@ -722,6 +724,17 @@ function BackendCourseBuilder({
     }
   }
 
+  // Refresh after lesson changes without unmounting the panel or losing edits.
+  async function reloadLessons() {
+    try {
+      const fresh = await fetchCourseById(courseId);
+      setCourse(fresh);
+      setModules(mapBackendModules(fresh));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to refresh lessons.");
+    }
+  }
+
   useEffect(() => {
     void loadCourse();
     // Load only when the selected course changes.
@@ -843,7 +856,8 @@ function BackendCourseBuilder({
       problems.push("Enter a course level.");
     }
 
-    modules.forEach((module, moduleIndex) => {
+    // Versioned lessons are edited in the Lessons & Publishing tab.
+    (course?.has_versioned_lessons ? [] : modules).forEach((module, moduleIndex) => {
       if (!module.title.trim()) {
         problems.push(`Enter a title for module ${moduleIndex + 1}.`);
       }
@@ -905,7 +919,7 @@ function BackendCourseBuilder({
         description,
         category,
         level,
-        modules: payloadModules,
+        ...(course.has_versioned_lessons ? {} : { modules: payloadModules }),
       });
 
       setCourse(updated);
@@ -1276,7 +1290,7 @@ function BackendCourseBuilder({
         role="tablist"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-border"
       >
-        {tabs.map((t) => (<button
+        {backendTabs.map((t) => (<button
           key={t}
           type="button"
           role="tab"
@@ -1366,7 +1380,14 @@ function BackendCourseBuilder({
         </div>
       )}
 
-      {tab === "Curriculum" && (
+      {tab === "Curriculum" && course.has_versioned_lessons && (
+        <p className={`${card} mt-6 text-sm`}>
+          This course saves each lesson separately. Edit modules and lessons in
+          the Lessons &amp; Publishing tab.
+        </p>
+      )}
+
+      {tab === "Curriculum" && !course.has_versioned_lessons && (
         <div className="mt-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1591,7 +1612,7 @@ function BackendCourseBuilder({
 
       {tab === "Lessons & Publishing" && (
         <div className="mt-6">
-          <LessonWorkflowPanel course={course} onCourseReload={loadCourse} />
+          <LessonWorkflowPanel course={course} onCourseReload={reloadLessons} />
         </div>
       )}
 

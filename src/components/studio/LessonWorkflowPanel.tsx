@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertCircle,
@@ -148,6 +148,32 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
     }
   }
 
+  // Statuses and draft text live on the versions, so load them up front.
+  const lessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id)).join(",");
+  useEffect(() => {
+    let active = true;
+    for (const lessonId of lessonIds.split(",").filter(Boolean)) {
+      fetchLessonVersions(lessonId)
+        .then((list) => {
+          if (active) setVersionsByLesson((prev) => ({ ...prev, [lessonId]: list }));
+        })
+        .catch((err) => {
+          if (active) handleError(err, "Unable to load lesson versions.");
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [lessonIds]);
+
+  // A live version stays live while a newer draft is being written.
+  function isLive(lessonId: string) {
+    const versions = versionsByLesson[lessonId];
+    if (!versions) return false;
+    if (versions.length === 0) return course.status === "PUBLISHED";
+    return versions.some((v) => v.is_live);
+  }
+
   async function handleAddModule(e: React.FormEvent) {
     e.preventDefault();
     if (!newModuleTitle.trim()) {
@@ -215,7 +241,8 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
     try {
       const createdVersion = await createModuleLesson(moduleId, {
         title,
-        content: (newLessonContent[moduleId] || "").trim() || null, duration_minutes: Math.max(1, newLessonMinutes[moduleId] || 10),
+        content: (newLessonContent[moduleId] || "").trim() || null,
+        duration_minutes: Math.max(1, newLessonMinutes[moduleId] || 10),
       });
       setVersionsByLesson((prev) => ({
         ...prev,
@@ -290,6 +317,9 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
     setBusyKey(`submit-lesson:${lessonId}`);
     setError(null);
     try {
+      // Send what is on screen, not the last saved copy.
+      const edit = draftEdits[lessonId];
+      if (edit) await updateLessonDraft(lessonId, edit);
       const submitted = await submitLessonForReview(lessonId);
       setVersionsByLesson((prev) => {
         const existing = prev[lessonId] ?? [];
@@ -377,12 +407,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
   const allLessons = course.modules.flatMap((m) =>
     m.lessons.map((l) => ({ moduleTitle: m.title, lesson: l })),
   );
-  const publishedLessons = allLessons.filter(({ lesson }) => {
-    const versions = versionsByLesson[lesson.id];
-    const latest = versions?.at(-1);
-    return normalizeLessonStatus(latest) === "PUBLISHED" ||
-      (!versions && course.status === "PUBLISHED");
-  });
+  const publishedLessons = allLessons.filter(({ lesson }) => isLive(lesson.id));
   const unpublishedLessons = allLessons.filter(
     ({ lesson }) => !publishedLessons.some((p) => p.lesson.id === lesson.id),
   );
@@ -524,6 +549,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                 const isPublished = status === "PUBLISHED";
                 const canSubmit = status === "DRAFT" || status === "CHANGES_REQUESTED";
                 const isUnderReview = status === "UNDER_REVIEW" || status === "SUBMITTED";
+                const isLocked = !versions || isUnderReview;
 
                 return (
                   <div
@@ -560,7 +586,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                           <History className="h-3.5 w-3.5" />
                           {historyOpenFor[lesson.id] ? "Hide Versions" : "Version History"}
                         </button>
-                        {!isPublished && (
+                        {versions && !isLive(lesson.id) && (
                           <button
                             type="button"
                             className={btnGhost}
@@ -592,7 +618,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                         <Field label="Lesson Title">
                           <input
                             className={input}
-                            disabled={isUnderReview}
+                            disabled={isLocked}
                             value={edit.title}
                             onChange={(e) =>
                               setDraftEdits((prev) => ({
@@ -608,7 +634,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                           type="number"
                           min={1}
                           className={input}
-                          disabled={isUnderReview}
+                          disabled={isLocked}
                           value={edit.duration_minutes}
                           onChange={(e) =>
                             setDraftEdits((prev) => ({
@@ -627,7 +653,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                       <textarea
                         rows={3}
                         className={input}
-                        disabled={isUnderReview}
+                        disabled={isLocked}
                         value={edit.content}
                         onChange={(e) =>
                           setDraftEdits((prev) => ({
@@ -642,7 +668,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <button
                         type="button"
-                        disabled={isUnderReview || busyKey === `save-lesson:${lesson.id}`}
+                        disabled={isLocked || busyKey === `save-lesson:${lesson.id}`}
                         onClick={() => void handleSaveLessonDraft(lesson)}
                         className={btnOutline}
                       >
@@ -651,7 +677,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
 
                       <button
                         type="button"
-                        disabled={!canSubmit || busyKey === `submit-lesson:${lesson.id}`}
+                        disabled={!versions || !canSubmit || busyKey === `submit-lesson:${lesson.id}`}
                         onClick={() => void handleSubmitLesson(lesson.id)}
                         className={btn}
                       >
