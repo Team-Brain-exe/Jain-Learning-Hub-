@@ -603,11 +603,10 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                     {/* Faculty feedback callout */}
                     {latest?.feedback && (
                       <div
-                        className={`rounded-md border p-2.5 text-xs ${
-                          status === "CHANGES_REQUESTED" || status === "REJECTED"
-                            ? "border-warning/40 bg-warning/10 text-foreground"
-                            : "border-border bg-muted/50 text-foreground"
-                        }`}
+                        className={`rounded-md border p-2.5 text-xs ${status === "CHANGES_REQUESTED" || status === "REJECTED"
+                          ? "border-warning/40 bg-warning/10 text-foreground"
+                          : "border-border bg-muted/50 text-foreground"
+                          }`}
                       >
                         <strong>Faculty Feedback:</strong> {latest.feedback}
                       </div>
