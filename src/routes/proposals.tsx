@@ -210,7 +210,7 @@ export function StudentProposalsPage() {
         objectives: objectives.trim(),
         planned_content: plannedContent.trim(),
         content_format: contentFormat,
-        faculty_id: facultyId || undefined,
+        ...(facultyId ? { faculty_id: facultyId } : {}),
       };
 
       const saved = editingProposal
@@ -581,13 +581,19 @@ export function StudentProposalsPage() {
                             )}
                           </div>
                         </div>
-                        <Link
-                          to={p.unlocked_course_id ? "/creator/$id" : "/creator"}
-                          params={p.unlocked_course_id ? { id: p.unlocked_course_id } : undefined}
-                          className={btn}
-                        >
-                          Open Creator Studio
-                        </Link>
+                        {p.unlocked_course_id ? (
+                          <Link
+                            to="/creator/$id"
+                            params={{ id: p.unlocked_course_id }}
+                            className={btn}
+                          >
+                            Open Creator Studio
+                          </Link>
+                        ) : (
+                          <Link to="/creator" className={btn}>
+                            Open Creator Studio
+                          </Link>
+                        )}
                       </div>
                     )}
 
@@ -669,14 +675,14 @@ export function StudentProposalsPage() {
                       {(p.status === "DRAFT" ||
                         p.status === "PENDING" ||
                         p.status === "CHANGES_REQUESTED") && (
-                        <button
-                          type="button"
-                          onClick={() => startEdit(p)}
-                          className={btnOutline}
-                        >
-                          {p.status === "CHANGES_REQUESTED" ? "Edit & Revise" : "Edit Proposal"}
-                        </button>
-                      )}
+                          <button
+                            type="button"
+                            onClick={() => startEdit(p)}
+                            className={btnOutline}
+                          >
+                            {p.status === "CHANGES_REQUESTED" ? "Edit & Revise" : "Edit Proposal"}
+                          </button>
+                        )}
 
                       {(p.status === "DRAFT" || p.status === "CHANGES_REQUESTED") && (
                         <button
