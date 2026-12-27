@@ -65,6 +65,7 @@ describe("StudentProposalsPage", () => {
         name: "Dr. Sharma",
         email: "sharma@jain.ac.in",
         department: "CSE",
+        is_active: true,
       },
     ]);
   });

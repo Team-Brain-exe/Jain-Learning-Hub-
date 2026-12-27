@@ -248,21 +248,19 @@ function DemoCourseBuilder({ courseId }: { courseId: string }) {
         role="tablist"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-border"
       >
-        {backendTabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${
-              tab === t
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+        {tabs.map((t) => (<button
+          key={t}
+          type="button"
+          role="tab"
+          aria-selected={tab === t}
+          onClick={() => setTab(t)}
+          className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === t
+            ? "border-primary text-primary"
+            : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
-          >
-            {t}
-          </button>
+        >
+          {t}
+        </button>
         ))}
       </div>
 
@@ -276,13 +274,7 @@ function DemoCourseBuilder({ courseId }: { courseId: string }) {
           <CurriculumTab sub={sub} />
         )}
 
-        {tab === "Lessons & Publishing" && (
-        <div className="mt-6">
-          <LessonWorkflowPanel course={course} onCourseReload={loadCourse} />
-        </div>
-      )}
-
-      {tab === "Assessment" && (
+        {tab === "Assessment" && (
           <QuizTab
             sub={sub}
             defaultPass={state.policy.defaultPassMark}
@@ -798,18 +790,18 @@ function BackendCourseBuilder({
       current.map((module, index) =>
         index === moduleIndex
           ? {
-              ...module,
-              lessons: [
-                ...module.lessons,
-                {
-                  title: "",
-                  content: "",
-                  duration_minutes: 10,
-                  order_index: module.lessons.length,
-                  media_asset_id: "",
-                },
-              ],
-            }
+            ...module,
+            lessons: [
+              ...module.lessons,
+              {
+                title: "",
+                content: "",
+                duration_minutes: 10,
+                order_index: module.lessons.length,
+                media_asset_id: "",
+              },
+            ],
+          }
           : module,
       ),
     );
@@ -1027,11 +1019,11 @@ function BackendCourseBuilder({
       current.map((question, index) =>
         index === questionIndex
           ? {
-              ...question,
-              options: question.options.map((option, position) =>
-                position === optionIndex ? value : option,
-              ),
-            }
+            ...question,
+            options: question.options.map((option, position) =>
+              position === optionIndex ? value : option,
+            ),
+          }
           : question,
       ),
     );
@@ -1042,9 +1034,9 @@ function BackendCourseBuilder({
       current.map((question, index) =>
         index === questionIndex
           ? {
-              ...question,
-              options: [...question.options, ""],
-            }
+            ...question,
+            options: [...question.options, ""],
+          }
           : question,
       ),
     );
@@ -1248,23 +1240,23 @@ function BackendCourseBuilder({
 
       {(course.status === "REVISION_REQUESTED" ||
         course.status === "REJECTED") && (
-        <div className="mt-4 rounded-lg border border-warning bg-warning/10 p-4 text-sm">
-          <p className="font-semibold">
-            {course.status === "REJECTED"
-              ? "Course rejected"
-              : "Faculty requested revisions"}
-          </p>
+          <div className="mt-4 rounded-lg border border-warning bg-warning/10 p-4 text-sm">
+            <p className="font-semibold">
+              {course.status === "REJECTED"
+                ? "Course rejected"
+                : "Faculty requested revisions"}
+            </p>
 
-          <p className="mt-2 whitespace-pre-wrap">
-            {course.review_remarks ||
-              "No faculty remarks were provided."}
-          </p>
+            <p className="mt-2 whitespace-pre-wrap">
+              {course.review_remarks ||
+                "No faculty remarks were provided."}
+            </p>
 
-          <p className="mt-2 text-xs text-muted-foreground">
-            Latest feedback · {fmtDateTime(course.updated_at)}
-          </p>
-        </div>
-      )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              Latest feedback · {fmtDateTime(course.updated_at)}
+            </p>
+          </div>
+        )}
 
       {course.review_remarks &&
         course.status !== "REVISION_REQUESTED" &&
@@ -1284,21 +1276,19 @@ function BackendCourseBuilder({
         role="tablist"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-border"
       >
-        {backendTabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${
-              tab === t
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+        {tabs.map((t) => (<button
+          key={t}
+          type="button"
+          role="tab"
+          aria-selected={tab === t}
+          onClick={() => setTab(t)}
+          className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === t
+            ? "border-primary text-primary"
+            : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
-          >
-            {t}
-          </button>
+        >
+          {t}
+        </button>
         ))}
       </div>
 
@@ -1963,7 +1953,7 @@ function BackendCourseBuilder({
                   {submitting
                     ? "Submitting..."
                     : course.status === "REVISION_REQUESTED" ||
-                        course.status === "REJECTED"
+                      course.status === "REJECTED"
                       ? "Resubmit for faculty review"
                       : "Submit for faculty review"}
                 </button>

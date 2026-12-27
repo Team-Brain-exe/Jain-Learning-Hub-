@@ -107,7 +107,7 @@ describe("LessonWorkflowPanel", () => {
     await waitFor(() => {
       expect(createModSpy).toHaveBeenCalledWith("course-1", {
         title: "Module 2: Sorting",
-        description: undefined,
+        description: null,
       });
     });
 
@@ -120,7 +120,7 @@ describe("LessonWorkflowPanel", () => {
     await waitFor(() => {
       expect(createLesSpy).toHaveBeenCalledWith("mod-1", {
         title: "Jump Search",
-        content: undefined,
+        content: null,
         duration_minutes: 10,
       });
     });

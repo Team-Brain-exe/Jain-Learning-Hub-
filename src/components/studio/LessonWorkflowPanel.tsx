@@ -159,7 +159,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
     try {
       await createCourseModule(course.id, {
         title: newModuleTitle.trim(),
-        description: newModuleDesc.trim() || undefined,
+        description: newModuleDesc.trim() || null,
       });
       setNewModuleTitle("");
       setNewModuleDesc("");
@@ -215,8 +215,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
     try {
       const createdVersion = await createModuleLesson(moduleId, {
         title,
-        content: (newLessonContent[moduleId] || "").trim() || undefined,
-        duration_minutes: Math.max(1, newLessonMinutes[moduleId] || 10),
+        content: (newLessonContent[moduleId] || "").trim() || null, duration_minutes: Math.max(1, newLessonMinutes[moduleId] || 10),
       });
       setVersionsByLesson((prev) => ({
         ...prev,
@@ -578,11 +577,10 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                     {/* Faculty feedback callout */}
                     {latest?.feedback && (
                       <div
-                        className={`rounded-md border p-2.5 text-xs ${
-                          status === "CHANGES_REQUESTED" || status === "REJECTED"
-                            ? "border-warning/40 bg-warning/10 text-foreground"
-                            : "border-border bg-muted/50 text-foreground"
-                        }`}
+                        className={`rounded-md border p-2.5 text-xs ${status === "CHANGES_REQUESTED" || status === "REJECTED"
+                          ? "border-warning/40 bg-warning/10 text-foreground"
+                          : "border-border bg-muted/50 text-foreground"
+                          }`}
                       >
                         <strong>Faculty Feedback:</strong> {latest.feedback}
                       </div>
