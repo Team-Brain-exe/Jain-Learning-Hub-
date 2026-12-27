@@ -53,6 +53,9 @@ describe("Faculty Consent Pages", () => {
         {
           id: "perm-1",
           student_id: "student-42",
+          student_name: "Rahul Sharma",
+          student_email: "rahul@example.com",
+          student_department: "Computer Science",
           faculty_id: "fac-1",
           title: "Data Structures & Algorithms",
           content_type: "PDF_DOCUMENT",
@@ -67,6 +70,9 @@ describe("Faculty Consent Pages", () => {
         {
           id: "perm-2",
           student_id: "student-43",
+          student_name: "Priya Nair",
+          student_email: "priya@example.com",
+          student_department: "Software Engineering",
           faculty_id: "fac-1",
           title: "Web Architecture",
           content_type: "VIDEO_LECTURE",
@@ -91,8 +97,12 @@ describe("Faculty Consent Pages", () => {
       await waitFor(() => {
         expect(screen.getByText("Data Structures & Algorithms")).toBeInTheDocument();
         expect(screen.getByText("Web Architecture")).toBeInTheDocument();
-        expect(screen.getByText("student-42")).toBeInTheDocument();
-        expect(screen.getByText("student-43")).toBeInTheDocument();
+        expect(screen.getByText("Rahul Sharma")).toBeInTheDocument();
+        expect(screen.getByText("Priya Nair")).toBeInTheDocument();
+        expect(screen.getByText("rahul@example.com")).toBeInTheDocument();
+        expect(screen.getByText("priya@example.com")).toBeInTheDocument();
+        expect(screen.getByText("Computer Science")).toBeInTheDocument();
+        expect(screen.getByText("Software Engineering")).toBeInTheDocument();
       });
     });
 
@@ -131,6 +141,9 @@ describe("Faculty Consent Pages", () => {
       vi.spyOn(apiClient, "fetchFacultyPermissionDetail").mockResolvedValueOnce({
         id: "perm-123",
         student_id: "student-99",
+        student_name: "Rahul Sharma",
+        student_email: "rahul@example.com",
+        student_department: "Computer Science",
         faculty_id: "fac-1",
         title: "Permission request",
         content_type: "LAB_MANUAL",
@@ -169,7 +182,9 @@ describe("Faculty Consent Pages", () => {
 
       await waitFor(() => {
         expect(screen.getAllByText("Permission request").length).toBeGreaterThan(0);
-        expect(screen.getByText("student-99")).toBeInTheDocument();
+        expect(screen.getByText("Rahul Sharma")).toBeInTheDocument();
+        expect(screen.getByText("rahul@example.com")).toBeInTheDocument();
+        expect(screen.queryByText("student-99")).not.toBeInTheDocument();
         expect(screen.getByText(/Hands-on Docker lab guide/i)).toBeInTheDocument();
       });
 

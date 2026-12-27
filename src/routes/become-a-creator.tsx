@@ -75,12 +75,20 @@ function Creator() {
             Open Creator Studio
           </Link>
         ) : isStudent ? (
-          <Link
-            to="/my-permissions"
-            className="inline-flex h-12 items-center rounded-md bg-primary px-6 font-semibold text-primary-foreground"
-          >
-            Request Creator Permission
-          </Link>
+          <>
+            <Link
+              to="/proposals"
+              className="inline-flex h-12 items-center rounded-md bg-primary px-6 font-semibold text-primary-foreground"
+            >
+              Submit Course Proposal
+            </Link>
+            <Link
+              to="/my-permissions"
+              className="inline-flex h-12 items-center rounded-md border border-primary px-6 font-semibold text-primary"
+            >
+              My Permissions
+            </Link>
+          </>
         ) : user ? (
           <p className="rounded-md border border-border px-5 py-3 text-sm text-muted-foreground">
             Creator permission requests are available to student accounts.

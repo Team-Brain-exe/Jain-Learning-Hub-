@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -64,6 +64,17 @@ class VersionOut(BaseModel):
     is_live: bool
     publish_at: Optional[datetime]
     published_at: Optional[datetime]
+
+    @field_serializer("publish_at", "published_at")
+    def as_utc(self, value: Optional[datetime]):
+        # Stored as naive UTC; without an offset browsers read it as local time.
+        return value.replace(tzinfo=timezone.utc) if value else None
+
+
+class PendingReviewOut(VersionOut):
+    course_id: str
+    course_title: str
+    module_title: str
 
 
 def owned_course(db: Session, course_id: str, user: CurrentUser, editing=True) -> Course:
@@ -247,12 +258,18 @@ def submit_lesson(lesson_id: str, db: Session = Depends(get_db), user=Depends(cr
 
 
 # ---------- faculty review ----------
-@router.get("/lesson-reviews/pending", response_model=list[VersionOut])
+@router.get("/lesson-reviews/pending", response_model=list[PendingReviewOut])
 def pending_reviews(db: Session = Depends(get_db), user=Depends(faculty)):
-    return (db.query(LessonVersion).join(Lesson).join(Module).join(Course)
-            .filter(Course.faculty_reviewer_id == user.id,
-                    LessonVersion.status == VersionStatus.IN_REVIEW)
-            .order_by(LessonVersion.submitted_at).all())
+    versions = (db.query(LessonVersion).join(Lesson).join(Module).join(Course)
+                .filter(Course.faculty_reviewer_id == user.id,
+                        LessonVersion.status == VersionStatus.IN_REVIEW)
+                .order_by(LessonVersion.submitted_at).all())
+    return [PendingReviewOut(
+        **VersionOut.model_validate(v).model_dump(),
+        course_id=v.lesson.module.course_id,
+        course_title=v.lesson.module.course.title,
+        module_title=v.lesson.module.title,
+    ) for v in versions]
 
 
 @router.post("/lesson-versions/{version_id}/review", response_model=VersionOut)

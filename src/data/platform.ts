@@ -160,8 +160,14 @@ const idsWithRole = (s: PlatformState, role: Role) => s.users.filter((u) => u.ro
 
 /* ---------- permissions (UI-level only) ---------- */
 export const canEdit = (x: Submission) => x.status === "draft" || x.status === "changes_requested";
-export const homeFor = (role: Role) => (role === "admin" ? "/admin" : role === "reviewer" ? "/faculty" : role === "creator" ? "/creator" : "/my-learning");
-
+export const homeFor = (role: Role) =>
+  role === "admin"
+    ? "/admin"
+    : role === "reviewer"
+      ? "/"
+      : role === "creator"
+        ? "/creator"
+        : "/my-learning";
 /* ---------- submissions ---------- */
 export function createDraft(owner: AppUser): string {
   const id = uid("sub");

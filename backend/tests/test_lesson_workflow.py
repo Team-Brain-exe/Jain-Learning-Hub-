@@ -59,3 +59,24 @@ def test_lesson_lifecycle(client, db_session, auth_headers):
     assert len(client.get(f"/api/lessons/{lesson_id}/versions", headers=me).json()) == 2
     assert client.delete(f"/api/lessons/{lesson_id}", headers=me).status_code == 409
     assert client.delete(f"/api/lessons/{second['lesson_id']}", headers=me).status_code == 204
+
+
+def test_review_queue_context_utc_times_and_details_save(client, db_session, auth_headers):
+    me, fac = auth_headers["student_101"], auth_headers["fac_1"]
+    course, module_id = setup_course(client, db_session, me)
+    version = client.post(f"/api/modules/{module_id}/lessons",
+                          json={"title": "One", "content": "v1"}, headers=me).json()
+    client.post(f"/api/lessons/{version['lesson_id']}/submit", headers=me)
+
+    [row] = client.get("/api/lesson-reviews/pending", headers=fac).json()
+    assert (row["course_title"], row["module_title"]) == ("C", "M")
+
+    client.post(f"/api/lesson-versions/{version['id']}/review",
+                json={"decision": "approve"}, headers=fac)
+    scheduled = client.post(f"/api/lesson-versions/{version['id']}/publish",
+                            json={"publish_at": "2099-01-01T10:00:00+05:30"}, headers=me).json()
+    assert scheduled["publish_at"] == "2099-01-01T04:30:00Z"
+
+    saved = client.patch(f"/api/courses/{course.id}", json={"title": "Renamed"}, headers=me)
+    assert saved.status_code == 200
+    assert saved.json()["has_versioned_lessons"] is True
