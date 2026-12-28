@@ -2,22 +2,15 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
-  Award,
-  Bell,
   CalendarDays,
   ChevronDown,
-  CircleHelp,
   GraduationCap,
-  Grip,
-  LogOut,
   Menu,
   Search,
-  Settings,
-  ShieldCheck,
   User,
 } from "lucide-react";
-import { useAuth, signOut } from "@/hooks/use-auth";
-import { markAllRead, useAllCourses, usePlatform } from "@/data/platform";
+import { useAuth } from "@/hooks/use-auth";
+import { useAllCourses, usePlatform } from "@/data/platform";
 import { useState } from "react";
 import {
   Sheet,
@@ -30,17 +23,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { categories } from "@/data/courses";
 import { CategoryIcon } from "@/components/courses/CategoryIcon";
+import { AccountMenu } from "./AccountMenu";
 import { JgiLogo } from "./Brand";
+import { NotificationsPanel } from "./NotificationsPanel";
 import { pageChrome } from "@/lib/page-chrome";
 
 export function SearchBox({
@@ -141,9 +130,6 @@ const drawerLinks = [
   { to: "/about", label: "About Learning Hub" },
   { to: "/login", label: "Sign In" },
 ] as const;
-
-const menuItemClass =
-  "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus:bg-accent focus:text-primary";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -345,74 +331,14 @@ export function SiteHeader() {
           )}
 
           {/* Notifications */}
-          <Popover
+          <NotificationsPanel
+            user={user}
+            notes={notes}
+            unread={unread}
             open={notificationsOpen}
             onOpenChange={setNotificationsOpen}
-          >
-            <PopoverTrigger
-              aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
-              className={`${iconBtn} relative`}
-            >
-              <Bell className="h-4.75 w-4.75" />
-
-              {unread > 0 && (
-                <span className="absolute right-1 top-1 grid h-4.25 min-w-4.25 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">
-                  {unread}
-                </span>
-              )}
-            </PopoverTrigger>
-
-            <PopoverContent align="end" className="w-80 bg-card">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold">Notifications</p>
-
-                {unread > 0 && user && (
-                  <button
-                    className="text-xs font-semibold text-primary hover:underline"
-                    onClick={() => markAllRead(user.id)}
-                  >
-                    Mark all read
-                  </button>
-                )}
-              </div>
-
-              {!user && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Sign in to see your notifications.
-                </p>
-              )}
-
-              <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">
-                {notes.slice(0, 15).map((n) => (
-                  <li
-                    key={n.id}
-                    className={`rounded-md p-2 text-sm ${n.read
-                        ? "text-muted-foreground"
-                        : "bg-secondary font-medium"
-                      }`}
-                  >
-                    {n.href ? (
-                      <Link
-                        to={n.href}
-                        className="block"
-                        onClick={() => setNotificationsOpen(false)}
-                      >
-                        {n.text}
-                      </Link>
-                    ) : (
-                      n.text
-                    )}
-                  </li>
-                ))}
-
-                {user && !notes.length && (
-                  <li className="text-sm text-muted-foreground">
-                    You're all caught up.
-                  </li>
-                )}
-              </ul>
-            </PopoverContent>
-          </Popover>
+            triggerClassName={iconBtn}
+          />
 
           {/* Profile icon: navigates directly to Profile */}
           {/* Profile icon */}
@@ -425,149 +351,14 @@ export function SiteHeader() {
           </Link>
 
           {/* Six-dot account launcher */}
-          <DropdownMenu
+          <AccountMenu
+            user={user}
+            unread={unread}
             open={accountMenuOpen}
             onOpenChange={setAccountMenuOpen}
-          >
-            <DropdownMenuTrigger
-              aria-label="Open account menu"
-              className={`${iconBtn} ml-0.5`}
-            >
-              <Grip className="h-5 w-5" strokeWidth={2.2} />
-            </DropdownMenuTrigger>
-
-            <DropdownMenuContent
-              align="end"
-              sideOffset={10}
-              className="w-72 rounded-xl border border-border bg-card p-2 text-foreground shadow-xl"
-            >
-              {user ? (
-                <>
-                  <DropdownMenuLabel className="px-3 py-3">
-                    <span className="block text-sm font-bold text-foreground">
-                      {user.name}
-                    </span>
-                    <span className="mt-1 block text-xs font-normal capitalize text-muted-foreground">
-                      {user.role}
-                    </span>
-                  </DropdownMenuLabel>
-
-                  <DropdownMenuSeparator />
-
-                  {user.role === "reviewer" && (
-                    <DropdownMenuItem asChild className={menuItemClass}>
-                      <Link
-                        to="/faculty/consents"
-                        onClick={() => setAccountMenuOpen(false)}
-                      >
-                        <ShieldCheck className="h-5 w-5 text-muted-foreground" />
-                        Upload Permissions & Consent
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-
-                  {user.role === "admin" && (
-                    <DropdownMenuItem asChild className={menuItemClass}>
-                      <Link
-                        to="/admin"
-                        onClick={() => setAccountMenuOpen(false)}
-                      >
-                        <ShieldCheck className="h-5 w-5 text-muted-foreground" />
-                        Admin dashboard
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-
-                  {user.role === "creator" && (
-                    <DropdownMenuItem asChild className={menuItemClass}>
-                      <Link
-                        to="/creator"
-                        onClick={() => setAccountMenuOpen(false)}
-                      >
-                        <GraduationCap className="h-5 w-5 text-muted-foreground" />
-                        Creator Studio
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-
-                  <DropdownMenuItem asChild className={menuItemClass}>
-                    <Link
-                      to="/certificates"
-                      onClick={() => setAccountMenuOpen(false)}
-                    >
-                      <Award className="h-5 w-5 text-muted-foreground" />
-                      Certificates
-                    </Link>
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
-                    className={menuItemClass}
-                    onSelect={() => {
-                      setAccountMenuOpen(false);
-                      setNotificationsOpen(true);
-                    }}
-                  >
-                    <Bell className="h-5 w-5 text-muted-foreground" />
-                    Updates
-
-                    {unread > 0 && (
-                      <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
-                        {unread}
-                      </span>
-                    )}
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
-                    disabled
-                    className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm"
-                  >
-                    <Settings className="h-5 w-5" />
-                    Settings
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      Coming soon
-                    </span>
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem asChild className={menuItemClass}>
-                    <Link
-                      to="/about"
-                      hash="help"
-                      onClick={() => setAccountMenuOpen(false)}
-                    >
-                      <CircleHelp className="h-5 w-5 text-muted-foreground" />
-                      Help Centre
-                    </Link>
-                  </DropdownMenuItem>
-
-                  <DropdownMenuSeparator />
-
-                  <DropdownMenuItem
-                    onSelect={() => signOut()}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-destructive outline-none transition-colors hover:bg-destructive/10 focus:bg-destructive/10"
-                  >
-                    <LogOut className="h-5 w-5" />
-                    Log out
-                  </DropdownMenuItem>
-                </>
-              ) : (
-                <>
-                  <DropdownMenuItem asChild className={menuItemClass}>
-                    <Link to="/login" search={{ review: undefined }}>
-                      <User className="h-5 w-5" />
-                      Sign in
-                    </Link>
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem asChild className={menuItemClass}>
-                    <Link to="/become-a-creator">
-                      <GraduationCap className="h-5 w-5" />
-                      Become a Creator
-                    </Link>
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            onOpenUpdates={() => setNotificationsOpen(true)}
+            triggerClassName={iconBtn}
+          />
         </div>
       </div>
 
