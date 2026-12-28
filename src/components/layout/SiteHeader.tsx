@@ -312,23 +312,46 @@ export function SiteHeader() {
       >
         Paths
       </Link>
+
+      {isFaculty && (
+        <>
+          <Link
+            to="/my-learning"
+            aria-current={isNavMatch(pathname, hash, "/my-learning") ? "page" : undefined}
+            className={facultyLinkClass(
+              isNavMatch(pathname, hash, "/my-learning"),
+              "hidden md:inline-flex",
+            )}
+          >
+            My Learning
+          </Link>
+
+          <Link
+            to="/become-a-creator"
+            aria-current={isNavMatch(pathname, hash, "/become-a-creator") ? "page" : undefined}
+            className={facultyLinkClass(
+              isNavMatch(pathname, hash, "/become-a-creator"),
+              "hidden lg:inline-flex",
+            )}
+          >
+            Become a Creator
+          </Link>
+        </>
+      )}
     </>
   );
 
   const rightCluster = (
     <>
-      {/* My Learning stays in the top navigation */}
-      <Link
-        to="/my-learning"
-        aria-current={isFaculty && isNavMatch(pathname, hash, "/my-learning") ? "page" : undefined}
-        className={
-          isFaculty
-            ? facultyLinkClass(isNavMatch(pathname, hash, "/my-learning"), "hidden md:inline-flex")
-            : "hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block"
-        }
-      >
-        My Learning
-      </Link>
+      {!isFaculty && (
+        /* My Learning stays in the top navigation */
+        <Link
+          to="/my-learning"
+          className="hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block"
+        >
+          My Learning
+        </Link>
+      )}
 
       {showSearch && (
         <Link to="/courses" aria-label="Search courses" className={`${iconBtn} lg:hidden`}>
@@ -336,22 +359,14 @@ export function SiteHeader() {
         </Link>
       )}
 
-      <Link
-        to="/become-a-creator"
-        aria-current={
-          isFaculty && isNavMatch(pathname, hash, "/become-a-creator") ? "page" : undefined
-        }
-        className={
-          isFaculty
-            ? facultyLinkClass(
-                isNavMatch(pathname, hash, "/become-a-creator"),
-                "hidden lg:inline-flex",
-              )
-            : "hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block"
-        }
-      >
-        Become a Creator
-      </Link>
+      {!isFaculty && (
+        <Link
+          to="/become-a-creator"
+          className="hidden rounded-full px-3 py-2 text-sm font-semibold text-foreground/80 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:block"
+        >
+          Become a Creator
+        </Link>
+      )}
 
       {showSearch && (
         <>
@@ -444,7 +459,12 @@ export function SiteHeader() {
               </button>
 
               <HeaderBrand faculty />
-              {primaryNav}
+              <nav
+                aria-label="Primary navigation"
+                className="hidden items-center gap-0.5 md:flex xl:gap-1"
+              >
+                {primaryNav}
+              </nav>
             </div>
 
             <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">{rightCluster}</div>
