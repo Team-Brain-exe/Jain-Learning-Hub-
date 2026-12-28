@@ -150,7 +150,7 @@ export function PublicFacultyProposalReviewPage({ token }: { token: string }) {
     try {
       const res = await submitPublicFacultyDecision(token, {
         decision,
-        remarks: trimmedRemarks || undefined,
+        ...(trimmedRemarks && { remarks: trimmedRemarks }),
       });
       const finalStatus =
         res.status?.toLowerCase() === "rejected" ? "rejected" : "approved";
