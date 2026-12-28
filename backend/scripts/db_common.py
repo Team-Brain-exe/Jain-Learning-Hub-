@@ -205,6 +205,7 @@ def expected_tables() -> list[str]:
     import app.models.ai_review  # noqa: F401
     import app.models.learning  # noqa: F401
     import app.models.certificate  # noqa: F401
+    import app.models.course_proposal  # noqa: F401
     from app.database import Base
 
     return sorted(Base.metadata.tables.keys())

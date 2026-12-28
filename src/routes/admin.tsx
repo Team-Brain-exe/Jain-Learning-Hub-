@@ -16,6 +16,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { ProctoredAttemptsTable } from "@/components/proctor/ProctoredAttemptsTable";
 
 import { CourseReviewPanel } from "@/components/admin/CourseReviewPanel";
+import { ProposalAssignmentPanel } from "@/components/admin/ProposalAssignmentPanel";
 import {
   btn,
   btnOutline,
@@ -216,7 +217,7 @@ function CertificateIssuancePanel() {
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
-    meta: [{ title: "Admin — JAIN FET Learning Hub" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Admin â€” JAIN FET Learning Hub" }, { name: "robots", content: "noindex" }],
   }),
   component: () => (
     <RequireRole roles={["admin"]}>
@@ -327,6 +328,7 @@ function Admin() {
         {tab === "Submissions" && (
           <div className="mt-6">
             <CourseReviewPanel />
+            <ProposalAssignmentPanel />
           </div>
         )}
 
@@ -386,7 +388,7 @@ function Admin() {
                   <div className="min-w-56 flex-1">
                     <p className="font-semibold">{c.courseTitle}</p>
                     <p className="text-xs text-muted-foreground">
-                      {c.learnerName} · {c.id} · quiz {c.quizScore ?? "n/a"}
+                      {c.learnerName} Â· {c.id} Â· quiz {c.quizScore ?? "n/a"}
                       {c.quizScore !== undefined ? "%" : ""}
                     </p>
                   </div>

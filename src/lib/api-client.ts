@@ -1147,6 +1147,21 @@ export function fetchMyCourseProposals() {
   });
 }
 
+export function fetchAdminCourseProposalQueue() {
+  return apiRequest<CourseProposalResponse[]>("/api/course-proposals/admin/assignment-queue", {
+    method: "GET",
+  });
+}
+
+export function assignCourseProposalReviewer(proposalId: string, facultyId: string) {
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(proposalId)}/assign-reviewer`,
+    {
+      method: "POST",
+      body: JSON.stringify({ faculty_id: facultyId }),
+    },
+  );
+}
 export function fetchCourseProposalDetail(id: string) {
   return apiRequest<CourseProposalResponse>(
     `/api/course-proposals/${encodeURIComponent(id)}`,
@@ -1265,6 +1280,7 @@ export interface LessonVersionResponse {
   is_live: boolean;
   publish_at?: string | null;
   published_at?: string | null;
+  published_by?: string | null;
 }
 
 export interface ModuleAuthoringResponse {

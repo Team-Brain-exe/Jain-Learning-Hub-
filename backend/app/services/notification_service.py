@@ -6,12 +6,12 @@ import ssl
 from email.message import EmailMessage
 from typing import Any, Dict, List, Tuple
 from datetime import datetime, timezone
-
-from sqlalchemy.orm import Session
-from app.models.user import User
-from app.models.reviewer_notification import ReviewerNotification
 from urllib.parse import quote
 
+from sqlalchemy.orm import Session
+
+from app.models.user import User
+from app.models.reviewer_notification import ReviewerNotification
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -226,6 +226,106 @@ class EmailNotificationService:
             "review_url": review_url,
         }
 
+    @staticmethod
+    def send_faculty_proposal_review_notification(
+        faculty_email: str,
+        faculty_name: str,
+        student_name: str,
+        proposal_id: str,
+        proposal_title: str,
+        student_message: str = "",
+    ) -> Dict[str, Any]:
+        frontend_url = (
+            os.getenv("FRONTEND_BASE_URL", "http://localhost:8080")
+            .strip()
+            .rstrip("/")
+        )
+
+        review_url = (
+            f"{frontend_url}/faculty/proposals/"
+            f"{quote(str(proposal_id), safe='')}"
+        )
+
+        result = {
+            "status": "FAILED",
+            "recipient": faculty_email,
+            "review_url": review_url,
+        }
+
+        body_text = (
+            f"Dear {faculty_name},\n\n"
+            f"A course proposal has been assigned to you for review "
+            f"on JAIN Learning Hub.\n\n"
+            f"Student: {student_name}\n"
+            f"Proposal: {proposal_title}\n"
+            f"Student message: {student_message or 'No additional message'}\n\n"
+            f"Review the proposal:\n{review_url}\n\n"
+            f"Please sign in with your faculty account to review "
+            f"the proposal.\n\n"
+            f"JAIN Learning Hub"
+        )
+
+        sent = _send_email_with_failover(
+            to_email=faculty_email,
+            subject=f"JAIN Learning Hub - Proposal Review: {proposal_title}",
+            body_text=body_text,
+            context_label=f"Proposal review email (proposal_id={proposal_id})",
+        )
+
+        if sent:
+            result["status"] = "SENT"
+
+        return result
+
+    @staticmethod
+    def send_student_proposal_decision_notification(
+        student_email: str,
+        student_name: str,
+        proposal_id: str,
+        proposal_title: str,
+        decision: str,
+        feedback: str = "",
+    ) -> Dict[str, Any]:
+        frontend_url = (
+            os.getenv("FRONTEND_BASE_URL", "http://localhost:8080")
+            .strip()
+            .rstrip("/")
+        )
+        proposal_url = f"{frontend_url}/proposals"
+
+        decision_labels = {
+            "approve": "approved",
+            "reject": "rejected",
+            "request_changes": "returned for changes",
+        }
+        decision_text = decision_labels.get(decision, decision)
+
+        result = {
+            "status": "FAILED",
+            "recipient": student_email,
+            "proposal_url": proposal_url,
+        }
+
+        body_text = (
+            f"Dear {student_name},\\n\\n"
+            f"Your course proposal has been {decision_text}.\\n\\n"
+            f"Proposal: {proposal_title}\\n"
+            f"Faculty feedback: {feedback or 'No additional feedback'}\\n\\n"
+            f"You can view your proposal here:\\n{proposal_url}\\n\\n"
+            f"JAIN Learning Hub"
+        )
+
+        sent = _send_email_with_failover(
+            to_email=student_email,
+            subject=f"JAIN Learning Hub - Proposal Update: {proposal_title}",
+            body_text=body_text,
+            context_label=f"Student proposal decision email (proposal_id={proposal_id})",
+        )
+
+        if sent:
+            result["status"] = "SENT"
+
+        return result
 
     @staticmethod
     def notify_assigned_course_reviewer(

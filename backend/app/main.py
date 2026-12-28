@@ -1,4 +1,4 @@
-﻿
+
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -26,10 +26,17 @@ from app.models.learning import (
 from app.models.certificate import Certificate
 from app.models.reviewer_notification import ReviewerNotification
 from app.models.lesson_version import LessonVersion
+from app.models.course_proposal import (
+    CourseProposal,
+    CourseProposalVersion,
+    CourseProposalReview,
+    CourseProposalDocument,
+)
 from app.services.lesson_service import publish_due
 
 # API routers
 from app.routers import faculty_verification
+from app.routers import course_proposals
 from app.routers import (
     upload_permissions,
     proposal_documents,
@@ -207,3 +214,5 @@ app.include_router(learning.router)
 app.include_router(certificates.router)
 app.include_router(ai_reviews.router)
 app.include_router(lessons.router)
+app.include_router(course_proposals.router)
+app.include_router(course_proposals.faculty_router)

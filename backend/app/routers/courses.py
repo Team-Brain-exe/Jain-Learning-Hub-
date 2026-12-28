@@ -9,7 +9,8 @@ from sqlalchemy import func
 
 from app.database import get_db
 from app.models.user import User
-from app.models.upload_permission import VerifiedFaculty
+from app.models.upload_permission import VerifiedFaculty, UploadPermission, PermissionStatus
+from app.models.course_proposal import CourseProposal
 from app.models.course import (
     Course,
     Module,
@@ -180,15 +181,88 @@ def create_course(
     user: CurrentUser = Depends(require_role("student"))
 ):
     """
-    Student creator creates a course draft.
-    Approved creator permission is required before drafting.
+    Create a course draft using either:
+    1. An existing approved upload permission.
+    2. An approved course proposal with a linked approved consent permission.
     """
 
-    permission = verify_approved_upload_permission(
-        db=db,
-        student_id=user.id,
-        permission_id=payload.permission_id
-    )
+    proposal = None
+    permission = None
+
+    if payload.proposal_id:
+        proposal = (
+            db.query(CourseProposal)
+            .filter(CourseProposal.id == payload.proposal_id)
+            .with_for_update()
+            .first()
+        )
+
+        if not proposal:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Course proposal not found.",
+            )
+
+        if proposal.student_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not own this course proposal.",
+            )
+
+        if proposal.status != "APPROVED":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only approved course proposals can be used to create a course.",
+            )
+
+        if proposal.unlocked_course_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A course has already been created from this proposal.",
+            )
+
+        if not proposal.linked_permission_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="An approved, consent-declared upload permission must be linked before Creator Studio access.",
+            )
+
+        if payload.permission_id and payload.permission_id != proposal.linked_permission_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The supplied permission does not match the proposal's linked permission.",
+            )
+
+        permission = (
+            db.query(UploadPermission)
+            .filter(UploadPermission.id == proposal.linked_permission_id)
+            .first()
+        )
+
+        if (
+            not permission
+            or permission.student_id != user.id
+            or permission.status != PermissionStatus.APPROVED
+            or not permission.consent_declared
+            or permission.faculty_id != proposal.faculty_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="The linked upload permission is invalid or does not satisfy the proposal's consent requirements.",
+            )
+
+    else:
+        if not payload.permission_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Either an approved upload permission or an approved course proposal is required.",
+            )
+
+        permission = verify_approved_upload_permission(
+            db=db,
+            student_id=user.id,
+            permission_id=payload.permission_id,
+        )
 
     course = Course(
         creator_id=user.id,
@@ -200,19 +274,29 @@ def create_course(
         level=payload.level,
         thumbnail_url=payload.thumbnail_url,
         status=CourseLifecycleStatus.DRAFT,
-        faculty_reviewer_id=permission.faculty_id
+        faculty_reviewer_id=permission.faculty_id,
     )
 
-    _attach_validated_modules(
-        db=db,
-        course=course,
-        modules_data=payload.modules,
-        user_id=user.id
-    )
+    try:
+        _attach_validated_modules(
+            db=db,
+            course=course,
+            modules_data=payload.modules,
+            user_id=user.id,
+        )
 
-    db.add(course)
-    db.commit()
-    db.refresh(course)
+        db.add(course)
+        db.flush()
+
+        if proposal:
+            proposal.unlocked_course_id = course.id
+
+        db.commit()
+        db.refresh(course)
+
+    except Exception:
+        db.rollback()
+        raise
 
     return course
 

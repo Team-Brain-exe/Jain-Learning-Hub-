@@ -1,7 +1,13 @@
-import enum, uuid
+import enum
+import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, Integer, Boolean, DateTime, Enum, ForeignKey, UniqueConstraint
+
+from sqlalchemy import (
+    Column, String, Text, Integer, Boolean, DateTime, Enum,
+    ForeignKey, UniqueConstraint
+)
 from sqlalchemy.orm import relationship, backref
+
 from app.database import Base
 
 
@@ -29,11 +35,21 @@ class LessonVersion(Base):
     feedback = Column(Text)
     reviewer_id = Column(String(50))
     is_live = Column(Boolean, default=False, nullable=False)
-    publish_at = Column(DateTime)  # naive UTC; set while scheduled
+    publish_at = Column(DateTime)  # naive UTC; persisted scheduled time
     published_at = Column(DateTime)
+    published_by = Column(String(50), ForeignKey("users.id"), nullable=True)
     submitted_at = Column(DateTime)
     reviewed_at = Column(DateTime)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    created_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
+    )
 
-    lesson = relationship("Lesson", backref=backref(
-        "versions", cascade="all, delete-orphan", order_by="LessonVersion.version_number"))
+    lesson = relationship(
+        "Lesson",
+        backref=backref(
+            "versions",
+            cascade="all, delete-orphan",
+            order_by="LessonVersion.version_number"
+        )
+    )

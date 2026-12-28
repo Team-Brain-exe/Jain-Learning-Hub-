@@ -42,7 +42,7 @@ import {
 export const Route = createFileRoute("/proposals")({
   head: () => ({
     meta: [
-      { title: "Course Proposals — JAIN FET Learning Hub" },
+      { title: "Course Proposals â€” JAIN FET Learning Hub" },
       {
         name: "description",
         content:
@@ -61,7 +61,7 @@ const ALLOWED_EXTENSIONS = [".pdf", ".ppt", ".pptx", ".docx"];
 
 const STATUS_BADGE: Record<ProposalStatus, { label: string; cls: string }> = {
   DRAFT: { label: "Draft", cls: "bg-muted text-muted-foreground" },
-  PENDING: { label: "Submitted · Pending Review", cls: "bg-secondary text-primary" },
+  PENDING: { label: "Submitted Â· Pending Review", cls: "bg-secondary text-primary" },
   UNDER_REVIEW: { label: "Under Faculty Review", cls: "bg-warning/15 text-warning" },
   CHANGES_REQUESTED: { label: "Changes Requested", cls: "bg-warning/20 text-warning" },
   APPROVED: { label: "Approved", cls: "bg-success/15 text-success" },
@@ -434,7 +434,7 @@ export function StudentProposalsPage() {
                 value={facultyId}
                 onChange={(e) => setFacultyId(e.target.value)}
               >
-                <option value="">Auto-assign / Select later</option>
+                <option value="">Leave unassigned (admin assignment required)</option>
                 {facultyList.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name} ({f.department})
@@ -508,7 +508,7 @@ export function StudentProposalsPage() {
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button type="submit" disabled={saving} className={btnOutline}>
-              {saving ? "Saving…" : "Save Draft"}
+              {saving ? "Savingâ€¦" : "Save Draft"}
             </button>
             <button
               type="button"
@@ -518,7 +518,7 @@ export function StudentProposalsPage() {
             >
               <Send className="h-4 w-4" />
               {saving
-                ? "Submitting…"
+                ? "Submittingâ€¦"
                 : isResubmitting
                   ? "Resubmit Proposal"
                   : "Submit for Review"}
@@ -532,7 +532,7 @@ export function StudentProposalsPage() {
 
           {loading ? (
             <p className="text-sm text-muted-foreground" role="status">
-              Loading your course proposals…
+              Loading your course proposalsâ€¦
             </p>
           ) : proposals.length === 0 ? (
             <Empty
@@ -554,7 +554,7 @@ export function StudentProposalsPage() {
                       <div>
                         <h3 className="text-base font-bold">{p.title}</h3>
                         <p className="text-xs text-muted-foreground">
-                          {p.subject} · Format: {p.content_format} · v{p.current_version} · Updated{" "}
+                          {p.subject} Â· Format: {p.content_format} Â· v{p.current_version} Â· Updated{" "}
                           {fmtDateTime(p.updated_at)}
                         </p>
                       </div>
@@ -658,7 +658,7 @@ export function StudentProposalsPage() {
                           {p.reviews.map((rev) => (
                             <div key={rev.id} className="border-t border-border/60 pt-2">
                               <span className="font-semibold uppercase">{rev.action.replace("_", " ")}</span>{" "}
-                              (v{rev.version_number}) · {fmtDateTime(rev.created_at)}
+                              (v{rev.version_number}) Â· {fmtDateTime(rev.created_at)}
                               {(rev.rejection_reason || rev.comment) && (
                                 <p className="mt-0.5 text-muted-foreground">
                                   {rev.rejection_reason || rev.comment}

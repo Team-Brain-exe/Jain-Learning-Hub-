@@ -65,6 +65,7 @@ class VersionOut(BaseModel):
     publish_at: Optional[datetime]
     published_at: Optional[datetime]
 
+    published_by: Optional[str]
     @field_serializer("publish_at", "published_at")
     def as_utc(self, value: Optional[datetime]):
         # Stored as naive UTC; without an offset browsers read it as local time.
@@ -303,7 +304,7 @@ def publish_version(version_id: str, body: PublishIn = PublishIn(),
     if any(v.is_live and v.version_number >= version.version_number for v in version.lesson.versions):
         raise HTTPException(409, "This or a newer version is already published.")
     if body.publish_at is None:
-        make_live(version)
+        make_live(version, user.id)
     else:
         if body.publish_at.tzinfo is None:
             raise HTTPException(422, "publish_at needs a timezone, e.g. +05:30.")
@@ -313,6 +314,7 @@ def publish_version(version_id: str, body: PublishIn = PublishIn(),
         for other in version.lesson.versions:
             other.publish_at = None
         version.publish_at = when
+        version.published_by = user.id
     db.commit()
     return version
 
@@ -323,6 +325,11 @@ def cancel_schedule(version_id: str, db: Session = Depends(get_db), user=Depends
     if not version:
         raise HTTPException(404, "Lesson version not found.")
     owned_lesson(db, version.lesson_id, user, editing=False)
+
+    if version.publish_at is None:
+        raise HTTPException(409, "This lesson version has no scheduled publication.")
+
     version.publish_at = None
+    version.published_by = None
     db.commit()
     return version
