@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Award, CheckCircle2, ChevronRight, Circle, Compass, FileCheck2, ShieldCheck } from "lucide-react";
-import { bestAttempt, eligibility, getQuiz, useAllCourses, usePlatform } from "@/data/platform";
+import { Award, CheckCircle2, Clock, ChevronRight, Circle, Compass, FileCheck2, ShieldCheck } from "lucide-react";
+import { bestAttempt, eligibility, getQuiz, requestCertificate, useAllCourses, usePlatform } from "@/data/platform";
 import { courseProgress } from "@/data/courses";
 import { useAuth } from "@/hooks/use-auth";
 import { useLearner } from "@/hooks/use-enrollment";
 import { fmtDate, RequireRole } from "@/components/studio/ui";
 import { coursePattern } from "@/components/home/course-art";
 import { fetchMyCertificates, formatApiError, type BackendCertificate } from "@/lib/api-client";
+import { toast } from "sonner";
 import homeCss from "@/components/home/home.css?url";
 
 export const Route = createFileRoute("/certificates/")({
@@ -74,6 +75,7 @@ export function Certificates() {
     if (isStudent) void load();
   }, [isStudent]);
 
+  const mine = state.certificates.filter((c) => c.learnerId === user!.id);
   const issued = certs ?? [];
 
   return (
@@ -166,6 +168,7 @@ export function Certificates() {
                 const quiz = getQuiz(c.slug, state);
                 const best = bestAttempt(state.attempts, user!.id, c.slug);
                 const el = eligibility({ totalLessons: p.total, doneLessons: p.done, hasQuiz: !!quiz, quizPassed: !!best?.passed });
+                const cert = mine.find((m) => m.slug === c.slug && m.status !== "rejected");
                 return (
                   <div key={c.slug} className="flex gap-4 rounded-[22px] border border-border bg-card p-2 pr-4 shadow-card">
                     <div aria-hidden className={`hidden w-24 shrink-0 rounded-[16px] sm:block ${coursePattern(c.slug)}`} />
@@ -191,6 +194,19 @@ export function Certificates() {
 
                       <div className="mt-4 flex flex-wrap items-center gap-2">
                         {quiz && !best?.passed && <Link to="/learn/$slug/quiz" params={{ slug: c.slug }} className={pillOutline}>Take assessment</Link>}
+                        {cert?.status === "issued" ? (
+                          <Link to="/certificates/$certId" params={{ certId: cert.id }} className={pillNavy}><Award className="h-4 w-4 text-(--color-gold)" />View certificate</Link>
+                        ) : cert?.status === "requested" ? (
+                          <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-(--h-yel-l) px-4 text-xs font-semibold text-[oklch(0.45_0.12_80)]"><Clock className="h-3.5 w-3.5" />Awaiting university authorisation</span>
+                        ) : (
+                          <button
+                            className={pillNavy}
+                            disabled={!el.eligible}
+                            onClick={() => { const e = requestCertificate(user!, c, best?.score); e ? toast.error(e) : toast.success("Certificate requested", { description: "An administrator will review it." }); }}
+                          >
+                            Request certificate (demo)
+                          </button>
+                        )}
                       </div>
                       {!el.eligible && <p className="mt-2 text-xs text-muted-foreground">{el.reasons.join(" ")}</p>}
                     </div>
