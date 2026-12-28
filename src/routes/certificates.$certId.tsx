@@ -59,6 +59,10 @@ function View() {
           </div>
         </div>
 
+        <p className="mb-4 rounded-[22px] border border-border bg-(--h-yel-l) p-3 text-center text-sm font-semibold text-navy">
+          Demo certificate stored in this browser. It is not an issued university certificate.
+        </p>
+
         {/* The certificate */}
         <article className="relative overflow-hidden rounded-[28px] border border-border bg-card shadow-card print:rounded-none print:border-0 print:shadow-none">
           <div aria-hidden className={`h-3 w-full ${coursePattern(cert.slug)} [print-color-adjust:exact]`} />

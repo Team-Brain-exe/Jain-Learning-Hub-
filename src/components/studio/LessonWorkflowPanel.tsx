@@ -92,6 +92,8 @@ const STATUS_META: Record<
   },
 };
 
+import { LessonVideoField } from "@/components/studio/LessonVideoField";
+
 interface Props {
   course: BackendCourse;
   onCourseReload: () => Promise<void>;
@@ -172,6 +174,19 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
     if (!versions) return false;
     if (versions.length === 0) return course.status === "PUBLISHED";
     return versions.some((v) => v.is_live);
+  }
+
+  const [uploading, setUploading] = useState<Record<string, boolean>>({});
+
+  // Called only with a finalized asset id, or null to remove the video.
+  async function handleLessonVideo(lessonId: string, assetId: string | null) {
+    const updated = await updateLessonDraft(lessonId, { media_asset_id: assetId });
+    setVersionsByLesson((prev) => ({
+      ...prev,
+      [lessonId]: [...(prev[lessonId] ?? []).filter((v) => v.id !== updated.id), updated],
+    }));
+    toast.success(assetId ? "Video saved to this lesson." : "Video removed from this draft.");
+    await onCourseReload();
   }
 
   async function handleAddModule(e: React.FormEvent) {
@@ -664,6 +679,19 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
                       />
                     </Field>
 
+                    <LessonVideoField
+                      assetId={
+                        latest ? (latest.media_asset_id ?? null) : (lesson.media_asset_id ?? null)
+                      }
+                      permissionId={course.permission_id}
+                      courseId={course.id}
+                      disabled={isLocked}
+                      onChange={(assetId) => handleLessonVideo(lesson.id, assetId)}
+                      onBusyChange={(busy) =>
+                        setUploading((prev) => ({ ...prev, [lesson.id]: busy }))
+                      }
+                    />
+
                     {/* Lesson Action Bar */}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <button
@@ -677,7 +705,7 @@ export function LessonWorkflowPanel({ course, onCourseReload }: Props) {
 
                       <button
                         type="button"
-                        disabled={!versions || !canSubmit || busyKey === `submit-lesson:${lesson.id}`}
+                        disabled={!versions || !canSubmit || uploading[lesson.id] || busyKey === `submit-lesson:${lesson.id}`}
                         onClick={() => void handleSubmitLesson(lesson.id)}
                         className={btn}
                       >
