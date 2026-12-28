@@ -5,6 +5,7 @@ import {
   loginWithPassword,
   fetchCurrentUser,
   getStoredToken,
+  onUnauthorized,
   setStoredToken,
   type CurrentUserResponse,
   type LoginResponse,
@@ -69,6 +70,16 @@ const auth = createStore<AuthStoreState>("jfet-auth-v1", () => {
 });
 
 let restorationPromise: Promise<AppUser | null> | null = null;
+
+// Keep in-memory auth state synchronized whenever any API call receives HTTP 401.
+onUnauthorized(() => {
+  auth.set({
+    userId: null,
+    token: null,
+    user: null,
+    isRestoring: false,
+  });
+});
 
 export const signInDemo = (userId: string) => {
   const user = platform.get().users.find((u) => u.id === userId) ?? null;
