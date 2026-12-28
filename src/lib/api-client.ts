@@ -220,6 +220,25 @@ export class ApiError extends Error {
   }
 }
 
+const unauthorizedListeners = new Set<() => void>();
+
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyUnauthorized(): void {
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors so auth state cleanup still completes.
+    }
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -261,6 +280,7 @@ export async function apiRequest<T>(
 
     if (response.status === 401 && effectiveToken) {
       setStoredToken(null);
+      notifyUnauthorized();
     }
 
     throw new ApiError(response.status, message);
@@ -1221,6 +1241,7 @@ export async function downloadCourseProposalDocument(
   });
   if (response.status === 401) {
     setStoredToken(null);
+    notifyUnauthorized();
     throw new ApiError(401, "Your session has expired. Please sign in again.");
   }
   if (!response.ok) {
@@ -1372,6 +1393,93 @@ export function cancelLessonSchedule(versionId: string) {
   return apiRequest<LessonVersionResponse>(
     `/api/lesson-versions/${encodeURIComponent(versionId)}/schedule`,
     { method: "DELETE" },
+  );
+}
+
+// ----------------- PUBLIC FACULTY INVITATION WORKFLOW -----------------
+
+export interface PublicFacultyProposal {
+  id: string;
+  title: string;
+  content_type: string;
+  format: string;
+  description?: string | null;
+  status: string;
+  student_name: string;
+  faculty_name: string;
+  faculty_email?: string | null;
+  created_at: string;
+}
+
+export interface PublicProposalDocument {
+  id: string;
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+}
+
+export function fetchPublicFacultyProposal(invitationToken: string) {
+  return apiRequest<PublicFacultyProposal>(
+    `/api/upload-permissions/public/faculty-proposals/${encodeURIComponent(invitationToken)}`,
+    { method: "GET" },
+    "",
+  );
+}
+
+export function fetchPublicProposalDocuments(invitationToken: string) {
+  return apiRequest<PublicProposalDocument[]>(
+    `/api/upload-permissions/public/faculty-proposals/${encodeURIComponent(invitationToken)}/documents`,
+    { method: "GET" },
+    "",
+  );
+}
+
+export async function downloadPublicProposalDocument(
+  invitationToken: string,
+  documentId: string,
+  fileName: string,
+): Promise<void> {
+  const url = `${API_BASE_URL}/api/upload-permissions/public/faculty-proposals/${encodeURIComponent(invitationToken)}/documents/${encodeURIComponent(documentId)}`;
+  const response = await fetch(url, { method: "GET" });
+  if (!response.ok) {
+    let message = `Unable to download document (${response.status}).`;
+    try {
+      const data: unknown = await response.json();
+      if (data && typeof data === "object" && "detail" in data && typeof data.detail === "string") {
+        message = data.detail;
+      }
+    } catch {
+      // keep default message
+    }
+    throw new ApiError(response.status, message);
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
+}
+
+export function submitPublicFacultyDecision(
+  invitationToken: string,
+  payload: { decision: "approved" | "rejected"; remarks?: string },
+) {
+  return apiRequest<{
+    id: string;
+    status: string;
+    remarks?: string | null;
+    decision_timestamp?: string | null;
+  }>(
+    `/api/upload-permissions/public/faculty-proposals/${encodeURIComponent(invitationToken)}/decision`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    "",
   );
 }
 
