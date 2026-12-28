@@ -40,6 +40,10 @@ describe("lesson video upload", () => {
     choose(video());
     await waitFor(() => expect(onChange).toHaveBeenCalledWith("asset-1"));
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toMatchObject({
+      permission_id: "perm-1",
+      course_id: "course-1",
+    });
     await waitFor(() => expect(onBusyChange.mock.calls).toEqual([[true], [false]]));
   });
 
@@ -51,6 +55,14 @@ describe("lesson video upload", () => {
     const { onChange } = setup();
     choose(video());
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("explains an expired upload link and does not attach", async () => {
+    fetchMock.mockResolvedValueOnce(reply(session)).mockResolvedValueOnce(reply({}, 403));
+    const { onChange } = setup();
+    choose(video());
+    expect(await screen.findByRole("alert")).toHaveTextContent("upload link expired");
     expect(onChange).not.toHaveBeenCalled();
   });
 
