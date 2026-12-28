@@ -27,6 +27,7 @@ import {
 import { runAiCheck } from "@/lib/ai-check";
 import { useAuth } from "@/hooks/use-auth";
 import { AiReportView } from "@/components/studio/AiReportView";
+import { LessonVideoField } from "@/components/studio/LessonVideoField";
 import { LessonWorkflowPanel } from "@/components/studio/LessonWorkflowPanel";
 
 import {
@@ -566,6 +567,8 @@ interface EditableLesson {
   duration_minutes: number;
   order_index: number;
   media_asset_id: string;
+  /** Stays with the lesson when others are added or removed. */
+  key: string;
 }
 
 interface EditableModule {
@@ -634,6 +637,7 @@ function mapBackendModules(
           duration_minutes: lesson.duration_minutes,
           order_index: lesson.order_index,
           media_asset_id: lesson.media_asset_id ?? "",
+        key: lesson.id,
         })),
     }));
 }
@@ -652,6 +656,7 @@ function BackendCourseBuilder({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [uploads, setUploads] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
@@ -812,6 +817,7 @@ function BackendCourseBuilder({
                 duration_minutes: 10,
                 order_index: module.lessons.length,
                 media_asset_id: "",
+                key: crypto.randomUUID(),
               },
             ],
           }
@@ -838,6 +844,17 @@ function BackendCourseBuilder({
             })),
         };
       }),
+    );
+  }
+
+  function setLessonVideo(key: string, assetId: string) {
+    setModules((current) =>
+      current.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) =>
+          lesson.key === key ? { ...lesson, media_asset_id: assetId } : lesson,
+        ),
+      })),
     );
   }
 
@@ -885,6 +902,11 @@ function BackendCourseBuilder({
 
   async function saveCourse(): Promise<boolean> {
     if (!course || !editable) return false;
+
+    if (uploads > 0) {
+      toast.error("Wait for the video upload to finish.");
+      return false;
+    }
 
     const problems = validateCourse();
 
@@ -1370,7 +1392,7 @@ function BackendCourseBuilder({
             <button
               type="button"
               className={btn}
-              disabled={saving}
+              disabled={saving || uploads > 0}
               onClick={() => void saveCourse()}
             >
               <Save className="h-4 w-4" />
@@ -1489,7 +1511,7 @@ function BackendCourseBuilder({
 
                 {module.lessons.map((lesson, lessonIndex) => (
                   <div
-                    key={lessonIndex}
+                    key={lesson.key}
                     className="rounded-lg border border-border p-4"
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -1565,24 +1587,15 @@ function BackendCourseBuilder({
                         />
                       </div>
 
-                      <div>
-                        <label className="mb-1 block text-sm font-semibold">
-                          Video media asset ID
-                        </label>
-                        <input
-                          className={input}
-                          value={lesson.media_asset_id}
-                          onChange={(event) =>
-                            updateLesson(moduleIndex, lessonIndex, {
-                              media_asset_id: event.target.value,
-                            })
-                          }
-                          placeholder="Optional finalized media asset ID"
-                        />
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          This field accepts a finalized backend media asset ID, not a video URL.
-                        </p>
-                      </div>
+                      <LessonVideoField
+                        assetId={lesson.media_asset_id || null}
+                        permissionId={course.permission_id}
+                        courseId={course.id}
+                        disabled={!editable}
+                        unsavedHint="Save the curriculum to keep this change."
+                        onChange={(assetId) => setLessonVideo(lesson.key, assetId ?? "")}
+                        onBusyChange={(busy) => setUploads((n) => n + (busy ? 1 : -1))}
+                      />
                     </fieldset>
                   </div>
                 ))}
@@ -1600,7 +1613,7 @@ function BackendCourseBuilder({
             <button
               type="button"
               className={btn}
-              disabled={saving}
+              disabled={saving || uploads > 0}
               onClick={() => void saveCourse()}
             >
               <Save className="h-4 w-4" />
@@ -1967,7 +1980,7 @@ function BackendCourseBuilder({
                 <button
                   type="button"
                   className={`${btn} mt-4 w-full`}
-                  disabled={submitting || saving}
+                  disabled={submitting || saving || uploads > 0}
                   onClick={() => void submitForReview()}
                 >
                   <Send className="h-4 w-4" />
@@ -1999,7 +2012,7 @@ function BackendCourseBuilder({
           <button
             type="button"
             className={btnOutline}
-            disabled={saving}
+            disabled={saving || uploads > 0}
             onClick={() => void saveCourse()}
           >
             <Save className="h-4 w-4" />

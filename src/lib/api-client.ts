@@ -835,6 +835,7 @@ export interface CertificatePublicVerification {
   recipient_name: string;
   course_title: string;
   certificate_type: string;
+  is_sample?: boolean;
   issued_at: string;
 }
 
@@ -929,6 +930,7 @@ export async function uploadCourseVideo(
   file: File,
   permissionId: string,
   courseId?: string,
+  signal?: AbortSignal,
 ): Promise<BackendMediaAsset> {
   const allowedTypes = [
     "video/mp4",
@@ -952,6 +954,7 @@ export async function uploadCourseVideo(
     "/api/uploads/request",
     {
       method: "POST",
+      signal: signal ?? null,
       body: JSON.stringify({
         permission_id: permissionId,
         course_id: courseId,
@@ -974,6 +977,7 @@ export async function uploadCourseVideo(
       "Content-Type": file.type,
     },
     body: file,
+    signal: signal ?? null,
   });
 
   if (!uploadResponse.ok) {
@@ -986,6 +990,7 @@ export async function uploadCourseVideo(
     "/api/uploads/finalize",
     {
       method: "POST",
+      signal: signal ?? null,
       body: JSON.stringify({
         permission_id: permissionId,
         asset_id: session.asset_id,
