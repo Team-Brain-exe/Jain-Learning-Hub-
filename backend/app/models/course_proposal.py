@@ -58,6 +58,7 @@ class CourseProposal(Base):
         String(36),
         ForeignKey("courses.id"),
         nullable=True,
+        unique=True,
         index=True,
     )
 

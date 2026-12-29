@@ -190,6 +190,7 @@ def create_course(
         linked_proposal = (
             db.query(CourseProposal)
             .filter(CourseProposal.id == payload.proposal_id)
+            .with_for_update()
             .first()
         )
         if not linked_proposal:
@@ -223,6 +224,7 @@ def create_course(
         linked_proposal = (
             db.query(CourseProposal)
             .filter(CourseProposal.linked_permission_id == effective_permission_id)
+            .with_for_update()
             .first()
         )
         if linked_proposal and linked_proposal.unlocked_course_id is not None:
@@ -260,7 +262,24 @@ def create_course(
     db.add(course)
     db.flush()
     if linked_proposal:
-        linked_proposal.unlocked_course_id = course.id
+        # Atomic compare-and-set prevents concurrent requests from unlocking two courses for one proposal
+        updated_rows = (
+            db.query(CourseProposal)
+            .filter(
+                CourseProposal.id == linked_proposal.id,
+                CourseProposal.unlocked_course_id.is_(None),
+            )
+            .update(
+                {CourseProposal.unlocked_course_id: course.id},
+                synchronize_session=False,
+            )
+        )
+        if updated_rows == 0:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This approved course proposal is already linked to a course.",
+            )
 
     db.commit()
     db.refresh(course)
