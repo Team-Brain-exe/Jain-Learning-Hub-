@@ -27,6 +27,8 @@ import {
 import { runAiCheck } from "@/lib/ai-check";
 import { useAuth } from "@/hooks/use-auth";
 import { AiReportView } from "@/components/studio/AiReportView";
+import { LessonVideoField } from "@/components/studio/LessonVideoField";
+import { LessonWorkflowPanel } from "@/components/studio/LessonWorkflowPanel";
 
 import {
   CurriculumTab,
@@ -81,6 +83,17 @@ const tabs = [
 ] as const;
 
 type Tab = (typeof tabs)[number];
+
+const backendTabs = [
+  "Details",
+  "Curriculum",
+  "Lessons & Publishing",
+  "Assessment",
+  "Preview",
+  "AI check & review",
+] as const;
+
+type BackendTab = (typeof backendTabs)[number];
 
 function Builder() {
   const { id } = Route.useParams();
@@ -554,6 +567,8 @@ interface EditableLesson {
   duration_minutes: number;
   order_index: number;
   media_asset_id: string;
+  /** Stays with the lesson when others are added or removed. */
+  key: string;
 }
 
 interface EditableModule {
@@ -622,6 +637,7 @@ function mapBackendModules(
           duration_minutes: lesson.duration_minutes,
           order_index: lesson.order_index,
           media_asset_id: lesson.media_asset_id ?? "",
+        key: lesson.id,
         })),
     }));
 }
@@ -636,10 +652,11 @@ function BackendCourseBuilder({
   courseId: string;
 }) {
   const [course, setCourse] = useState<BackendCourse | null>(null);
-  const [tab, setTab] = useState<Tab>("Details");
+  const [tab, setTab] = useState<BackendTab>("Details");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [uploads, setUploads] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
@@ -712,6 +729,17 @@ function BackendCourseBuilder({
     }
   }
 
+  // Refresh after lesson changes without unmounting the panel or losing edits.
+  async function reloadLessons() {
+    try {
+      const fresh = await fetchCourseById(courseId);
+      setCourse(fresh);
+      setModules(mapBackendModules(fresh));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to refresh lessons.");
+    }
+  }
+
   useEffect(() => {
     void loadCourse();
     // Load only when the selected course changes.
@@ -780,18 +808,19 @@ function BackendCourseBuilder({
       current.map((module, index) =>
         index === moduleIndex
           ? {
-              ...module,
-              lessons: [
-                ...module.lessons,
-                {
-                  title: "",
-                  content: "",
-                  duration_minutes: 10,
-                  order_index: module.lessons.length,
-                  media_asset_id: "",
-                },
-              ],
-            }
+            ...module,
+            lessons: [
+              ...module.lessons,
+              {
+                title: "",
+                content: "",
+                duration_minutes: 10,
+                order_index: module.lessons.length,
+                media_asset_id: "",
+                key: crypto.randomUUID(),
+              },
+            ],
+          }
           : module,
       ),
     );
@@ -818,6 +847,17 @@ function BackendCourseBuilder({
     );
   }
 
+  function setLessonVideo(key: string, assetId: string) {
+    setModules((current) =>
+      current.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) =>
+          lesson.key === key ? { ...lesson, media_asset_id: assetId } : lesson,
+        ),
+      })),
+    );
+  }
+
   function validateCourse() {
     const problems: string[] = [];
 
@@ -833,7 +873,8 @@ function BackendCourseBuilder({
       problems.push("Enter a course level.");
     }
 
-    modules.forEach((module, moduleIndex) => {
+    // Versioned lessons are edited in the Lessons & Publishing tab.
+    (course?.has_versioned_lessons ? [] : modules).forEach((module, moduleIndex) => {
       if (!module.title.trim()) {
         problems.push(`Enter a title for module ${moduleIndex + 1}.`);
       }
@@ -861,6 +902,11 @@ function BackendCourseBuilder({
 
   async function saveCourse(): Promise<boolean> {
     if (!course || !editable) return false;
+
+    if (uploads > 0) {
+      toast.error("Wait for the video upload to finish.");
+      return false;
+    }
 
     const problems = validateCourse();
 
@@ -895,7 +941,7 @@ function BackendCourseBuilder({
         description,
         category,
         level,
-        modules: payloadModules,
+        ...(course.has_versioned_lessons ? {} : { modules: payloadModules }),
       });
 
       setCourse(updated);
@@ -1009,11 +1055,11 @@ function BackendCourseBuilder({
       current.map((question, index) =>
         index === questionIndex
           ? {
-              ...question,
-              options: question.options.map((option, position) =>
-                position === optionIndex ? value : option,
-              ),
-            }
+            ...question,
+            options: question.options.map((option, position) =>
+              position === optionIndex ? value : option,
+            ),
+          }
           : question,
       ),
     );
@@ -1024,9 +1070,9 @@ function BackendCourseBuilder({
       current.map((question, index) =>
         index === questionIndex
           ? {
-              ...question,
-              options: [...question.options, ""],
-            }
+            ...question,
+            options: [...question.options, ""],
+          }
           : question,
       ),
     );
@@ -1230,23 +1276,23 @@ function BackendCourseBuilder({
 
       {(course.status === "REVISION_REQUESTED" ||
         course.status === "REJECTED") && (
-        <div className="mt-4 rounded-lg border border-warning bg-warning/10 p-4 text-sm">
-          <p className="font-semibold">
-            {course.status === "REJECTED"
-              ? "Course rejected"
-              : "Faculty requested revisions"}
-          </p>
+          <div className="mt-4 rounded-lg border border-warning bg-warning/10 p-4 text-sm">
+            <p className="font-semibold">
+              {course.status === "REJECTED"
+                ? "Course rejected"
+                : "Faculty requested revisions"}
+            </p>
 
-          <p className="mt-2 whitespace-pre-wrap">
-            {course.review_remarks ||
-              "No faculty remarks were provided."}
-          </p>
+            <p className="mt-2 whitespace-pre-wrap">
+              {course.review_remarks ||
+                "No faculty remarks were provided."}
+            </p>
 
-          <p className="mt-2 text-xs text-muted-foreground">
-            Latest feedback · {fmtDateTime(course.updated_at)}
-          </p>
-        </div>
-      )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              Latest feedback · {fmtDateTime(course.updated_at)}
+            </p>
+          </div>
+        )}
 
       {course.review_remarks &&
         course.status !== "REVISION_REQUESTED" &&
@@ -1266,21 +1312,19 @@ function BackendCourseBuilder({
         role="tablist"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-border"
       >
-        {tabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${
-              tab === t
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
+        {backendTabs.map((t) => (<button
+          key={t}
+          type="button"
+          role="tab"
+          aria-selected={tab === t}
+          onClick={() => setTab(t)}
+          className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === t
+            ? "border-primary text-primary"
+            : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
-          >
-            {t}
-          </button>
+        >
+          {t}
+        </button>
         ))}
       </div>
 
@@ -1348,7 +1392,7 @@ function BackendCourseBuilder({
             <button
               type="button"
               className={btn}
-              disabled={saving}
+              disabled={saving || uploads > 0}
               onClick={() => void saveCourse()}
             >
               <Save className="h-4 w-4" />
@@ -1358,7 +1402,14 @@ function BackendCourseBuilder({
         </div>
       )}
 
-      {tab === "Curriculum" && (
+      {tab === "Curriculum" && course.has_versioned_lessons && (
+        <p className={`${card} mt-6 text-sm`}>
+          This course saves each lesson separately. Edit modules and lessons in
+          the Lessons &amp; Publishing tab.
+        </p>
+      )}
+
+      {tab === "Curriculum" && !course.has_versioned_lessons && (
         <div className="mt-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1460,7 +1511,7 @@ function BackendCourseBuilder({
 
                 {module.lessons.map((lesson, lessonIndex) => (
                   <div
-                    key={lessonIndex}
+                    key={lesson.key}
                     className="rounded-lg border border-border p-4"
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -1536,24 +1587,15 @@ function BackendCourseBuilder({
                         />
                       </div>
 
-                      <div>
-                        <label className="mb-1 block text-sm font-semibold">
-                          Video media asset ID
-                        </label>
-                        <input
-                          className={input}
-                          value={lesson.media_asset_id}
-                          onChange={(event) =>
-                            updateLesson(moduleIndex, lessonIndex, {
-                              media_asset_id: event.target.value,
-                            })
-                          }
-                          placeholder="Optional finalized media asset ID"
-                        />
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          This field accepts a finalized backend media asset ID, not a video URL.
-                        </p>
-                      </div>
+                      <LessonVideoField
+                        assetId={lesson.media_asset_id || null}
+                        permissionId={course.permission_id}
+                        courseId={course.id}
+                        disabled={!editable}
+                        unsavedHint="Save the curriculum to keep this change."
+                        onChange={(assetId) => setLessonVideo(lesson.key, assetId ?? "")}
+                        onBusyChange={(busy) => setUploads((n) => n + (busy ? 1 : -1))}
+                      />
                     </fieldset>
                   </div>
                 ))}
@@ -1571,13 +1613,19 @@ function BackendCourseBuilder({
             <button
               type="button"
               className={btn}
-              disabled={saving}
+              disabled={saving || uploads > 0}
               onClick={() => void saveCourse()}
             >
               <Save className="h-4 w-4" />
               {saving ? "Saving..." : "Save curriculum"}
             </button>
           )}
+        </div>
+      )}
+
+      {tab === "Lessons & Publishing" && (
+        <div className="mt-6">
+          <LessonWorkflowPanel course={course} onCourseReload={reloadLessons} />
         </div>
       )}
 
@@ -1932,14 +1980,14 @@ function BackendCourseBuilder({
                 <button
                   type="button"
                   className={`${btn} mt-4 w-full`}
-                  disabled={submitting || saving}
+                  disabled={submitting || saving || uploads > 0}
                   onClick={() => void submitForReview()}
                 >
                   <Send className="h-4 w-4" />
                   {submitting
                     ? "Submitting..."
                     : course.status === "REVISION_REQUESTED" ||
-                        course.status === "REJECTED"
+                      course.status === "REJECTED"
                       ? "Resubmit for faculty review"
                       : "Submit for faculty review"}
                 </button>
@@ -1964,7 +2012,7 @@ function BackendCourseBuilder({
           <button
             type="button"
             className={btnOutline}
-            disabled={saving}
+            disabled={saving || uploads > 0}
             onClick={() => void saveCourse()}
           >
             <Save className="h-4 w-4" />

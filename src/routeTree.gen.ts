@@ -31,6 +31,7 @@ import { Route as FacultyProposalsRouteImport } from './routes/faculty.proposals
 import { Route as VerifyIndexRouteImport } from './routes/verify.index'
 import { Route as VerifyCertificateIdRouteImport } from './routes/verify.$certificateId'
 import { Route as FacultyConsentIdRouteImport } from './routes/faculty.consent.$id'
+import { Route as FacultyProposalReviewTokenRouteImport } from './routes/faculty.proposal-review.$token'
 import { Route as FacultyProposalIdRouteImport } from './routes/faculty.proposal.$id'
 import { Route as FacultyReviewIdRouteImport } from './routes/faculty.review.$id'
 import { Route as LearnSlugLessonIdRouteImport } from './routes/learn.$slug.$lessonId'
@@ -147,6 +148,12 @@ const FacultyConsentIdRoute = FacultyConsentIdRouteImport.update({
   path: '/faculty/consent/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FacultyProposalReviewTokenRoute =
+  FacultyProposalReviewTokenRouteImport.update({
+    id: '/faculty/proposal-review/$token',
+    path: '/faculty/proposal-review/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const FacultyProposalIdRoute = FacultyProposalIdRouteImport.update({
   id: '/faculty/proposal/$id',
   path: '/faculty/proposal/$id',
@@ -196,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/faculty/': typeof FacultyIndexRoute
   '/verify/': typeof VerifyIndexRoute
   '/faculty/consent/$id': typeof FacultyConsentIdRoute
+  '/faculty/proposal-review/$token': typeof FacultyProposalReviewTokenRoute
   '/faculty/proposal/$id': typeof FacultyProposalIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
@@ -225,6 +233,7 @@ export interface FileRoutesByTo {
   '/faculty': typeof FacultyIndexRoute
   '/verify': typeof VerifyIndexRoute
   '/faculty/consent/$id': typeof FacultyConsentIdRoute
+  '/faculty/proposal-review/$token': typeof FacultyProposalReviewTokenRoute
   '/faculty/proposal/$id': typeof FacultyProposalIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
@@ -255,6 +264,7 @@ export interface FileRoutesById {
   '/faculty/': typeof FacultyIndexRoute
   '/verify/': typeof VerifyIndexRoute
   '/faculty/consent/$id': typeof FacultyConsentIdRoute
+  '/faculty/proposal-review/$token': typeof FacultyProposalReviewTokenRoute
   '/faculty/proposal/$id': typeof FacultyProposalIdRoute
   '/faculty/review/$id': typeof FacultyReviewIdRoute
   '/learn/$slug/$lessonId': typeof LearnSlugLessonIdRoute
@@ -286,6 +296,7 @@ export interface FileRouteTypes {
     | '/faculty/'
     | '/verify/'
     | '/faculty/consent/$id'
+    | '/faculty/proposal-review/$token'
     | '/faculty/proposal/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
@@ -315,6 +326,7 @@ export interface FileRouteTypes {
     | '/faculty'
     | '/verify'
     | '/faculty/consent/$id'
+    | '/faculty/proposal-review/$token'
     | '/faculty/proposal/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
@@ -344,6 +356,7 @@ export interface FileRouteTypes {
     | '/faculty/'
     | '/verify/'
     | '/faculty/consent/$id'
+    | '/faculty/proposal-review/$token'
     | '/faculty/proposal/$id'
     | '/faculty/review/$id'
     | '/learn/$slug/$lessonId'
@@ -374,6 +387,7 @@ export interface RootRouteChildren {
   FacultyIndexRoute: typeof FacultyIndexRoute
   VerifyIndexRoute: typeof VerifyIndexRoute
   FacultyConsentIdRoute: typeof FacultyConsentIdRoute
+  FacultyProposalReviewTokenRoute: typeof FacultyProposalReviewTokenRoute
   FacultyProposalIdRoute: typeof FacultyProposalIdRoute
   FacultyReviewIdRoute: typeof FacultyReviewIdRoute
   LearnSlugLessonIdRoute: typeof LearnSlugLessonIdRoute
@@ -537,6 +551,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FacultyConsentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/faculty/proposal-review/$token': {
+      id: '/faculty/proposal-review/$token'
+      path: '/faculty/proposal-review/$token'
+      fullPath: '/faculty/proposal-review/$token'
+      preLoaderRoute: typeof FacultyProposalReviewTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/faculty/proposal/$id': {
       id: '/faculty/proposal/$id'
       path: '/faculty/proposal/$id'
@@ -598,6 +619,7 @@ const rootRouteChildren: RootRouteChildren = {
   FacultyIndexRoute: FacultyIndexRoute,
   VerifyIndexRoute: VerifyIndexRoute,
   FacultyConsentIdRoute: FacultyConsentIdRoute,
+  FacultyProposalReviewTokenRoute: FacultyProposalReviewTokenRoute,
   FacultyProposalIdRoute: FacultyProposalIdRoute,
   FacultyReviewIdRoute: FacultyReviewIdRoute,
   LearnSlugLessonIdRoute: LearnSlugLessonIdRoute,

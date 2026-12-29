@@ -1,3 +1,5 @@
+from app.models.learning import Enrollment
+from app.services.lesson_service import visible_lessons
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -272,6 +274,10 @@ def get_media_asset_metadata(
         course = db.query(Course).filter(Course.id == asset.course_id).first()
         if course and course.faculty_reviewer_id == user.id:
             is_authorized = True
+        # enrolled learners may open media of a published lesson
+        elif course and db.query(Enrollment).filter(
+                Enrollment.student_id == user.id, Enrollment.course_id == course.id).first():
+            is_authorized = any(l.media_asset_id == asset.id for l in visible_lessons(db, course.id))
 
     if not is_authorized:
         raise HTTPException(

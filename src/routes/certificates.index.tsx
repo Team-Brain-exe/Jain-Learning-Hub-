@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { Award, CheckCircle2, ChevronRight, Circle, Clock, Compass, FileCheck2, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
+import { useEffect, useState, type ReactNode } from "react";
+import { Award, CheckCircle2, Clock, ChevronRight, Circle, Compass, FileCheck2, ShieldCheck } from "lucide-react";
 import { bestAttempt, eligibility, getQuiz, requestCertificate, useAllCourses, usePlatform } from "@/data/platform";
 import { courseProgress } from "@/data/courses";
 import { useAuth } from "@/hooks/use-auth";
 import { useLearner } from "@/hooks/use-enrollment";
 import { fmtDate, RequireRole } from "@/components/studio/ui";
 import { coursePattern } from "@/components/home/course-art";
+import { fetchMyCertificates, formatApiError, type BackendCertificate } from "@/lib/api-client";
+import { toast } from "sonner";
 import homeCss from "@/components/home/home.css?url";
 
 export const Route = createFileRoute("/certificates/")({
@@ -50,14 +51,32 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   );
 }
 
-function Certificates() {
+export function Certificates() {
   const { user } = useAuth();
   const state = usePlatform();
   const learner = useLearner();
   const courses = useAllCourses().filter((c) => learner.enrolled.includes(c.slug));
+  // Only students have certificates of their own on the backend.
+  const isStudent = user!.role === "learner" || user!.role === "creator";
+  const [certs, setCerts] = useState<BackendCertificate[] | null>(isStudent ? null : []);
+  const [loadError, setLoadError] = useState("");
+
+  async function load() {
+    setLoadError("");
+    setCerts(null);
+    try {
+      setCerts(await fetchMyCertificates());
+    } catch (err) {
+      setLoadError(formatApiError(err, "Unable to load your certificates."));
+    }
+  }
+
+  useEffect(() => {
+    if (isStudent) void load();
+  }, [isStudent]);
+
   const mine = state.certificates.filter((c) => c.learnerId === user!.id);
-  const issued = mine.filter((m) => m.status === "issued");
-  const awaiting = mine.filter((m) => m.status === "requested").length;
+  const issued = certs ?? [];
 
   return (
     <div className="home min-h-screen bg-background">
@@ -83,45 +102,54 @@ function Certificates() {
               Your <span className="text-(--h-yel)">certificates</span>
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
-              Certificates are issued after the university authorises your completion. Pilot rule: finish every lesson and pass the assessment.
+              Certificates are issued by the university. Pilot rule: finish every lesson and pass the assessment.
             </p>
             <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-(--h-yel) px-3 py-1.5 text-navy"><Award className="h-3.5 w-3.5" />{issued.length} issued</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-white"><Clock className="h-3.5 w-3.5" />{awaiting} awaiting authorisation</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-(--h-yel) px-3 py-1.5 text-navy"><Award className="h-3.5 w-3.5" />{certs ? `${issued.length} issued` : "Issued certificates"}</span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-white"><FileCheck2 className="h-3.5 w-3.5" />{courses.length} enrolled</span>
             </div>
           </div>
         </section>
 
         {/* Issued certificates first: they're the reward */}
-        {issued.length > 0 && (
-          <section aria-labelledby="issued-heading">
-            <SectionTitle id="issued-heading" icon={<Award className="h-4 w-4" />} tint="bg-[oklch(0.95_0.07_95)] text-[oklch(0.45_0.12_80)]" title="Issued" count={issued.length} unit="certificate" />
+        <section aria-labelledby="issued-heading">
+          <SectionTitle id="issued-heading" icon={<Award className="h-4 w-4" />} tint="bg-[oklch(0.95_0.07_95)] text-[oklch(0.45_0.12_80)]" title="Issued" count={issued.length} unit="certificate" />
+          {loadError ? (
+            <div role="alert" className="mt-4 rounded-[22px] border border-border bg-card p-5 text-sm">
+              <p className="text-destructive">{loadError}</p>
+              <button type="button" className={`${pillOutline} mt-3`} onClick={() => void load()}>Try again</button>
+            </div>
+          ) : !certs ? (
+            <p role="status" className="mt-4 text-sm text-muted-foreground">Loading your certificates…</p>
+          ) : !certs.length ? (
+            <p className="mt-4 rounded-[22px] border border-border bg-card p-5 text-sm text-muted-foreground">No certificates have been issued to you yet.</p>
+          ) : (
             <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
-              {issued.map((m) => (
-                <li key={m.id} className="group relative overflow-hidden rounded-[22px] border border-border bg-(--h-yel-l) p-5 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-hover">
-                  <div aria-hidden className={`absolute inset-x-0 top-0 h-2 ${coursePattern(m.slug)}`} />
+              {certs.map((m) => (
+                <li key={m.id} className="relative overflow-hidden rounded-[22px] border border-border bg-(--h-yel-l) p-5 shadow-card">
                   <div className="flex items-start gap-3">
                     <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-(--h-yel) text-navy"><Award className="h-6 w-6" /></span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[oklch(0.45_0.12_80)]">Certificate of completion</p>
-                      <h3 className="font-display mt-0.5 line-clamp-2 text-lg font-bold leading-snug text-navy">{m.courseTitle}</h3>
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[oklch(0.45_0.12_80)]">
+                        {m.is_sample ? "Sample, " : ""}{m.certificate_type === "PEER_EDUCATOR" ? "Peer educator" : "Certificate of completion"}
+                      </p>
+                      <h3 className="font-display mt-0.5 line-clamp-2 text-lg font-bold leading-snug text-navy">{m.title}</h3>
                     </div>
                   </div>
                   <div className="mt-4 flex items-end justify-between gap-3">
                     <div className="min-w-0 text-xs text-muted-foreground">
-                      <p className="truncate font-mono text-navy/80">{m.id}</p>
-                      <p>Issued {fmtDate(m.issuedAt)}</p>
+                      <p className="truncate font-mono text-navy/80">{m.certificate_code}</p>
+                      <p>Issued {fmtDate(m.issued_at)}</p>
                     </div>
-                    <Link to="/certificates/$certId" params={{ certId: m.id }} className={pillNavy}>
-                      Open <ChevronRight className="h-4 w-4" />
+                    <Link to="/verify/$certificateId" params={{ certificateId: m.certificate_code }} className={pillNavy}>
+                      Verify <ChevronRight className="h-4 w-4" />
                     </Link>
                   </div>
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          )}
+        </section>
 
         {/* Eligibility */}
         <section aria-labelledby="eligibility-heading">
@@ -176,7 +204,7 @@ function Certificates() {
                             disabled={!el.eligible}
                             onClick={() => { const e = requestCertificate(user!, c, best?.score); e ? toast.error(e) : toast.success("Certificate requested", { description: "An administrator will review it." }); }}
                           >
-                            Request certificate
+                            Request certificate (demo)
                           </button>
                         )}
                       </div>

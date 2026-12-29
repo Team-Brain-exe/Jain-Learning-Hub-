@@ -243,8 +243,18 @@ function FacultyConsentDetailContent({ id }: { id: string }) {
             <div>
               <p className="text-xs font-medium text-muted-foreground">Student Requester</p>
               <p className="text-sm font-semibold text-foreground">
-                {item.student_id || "Not Specified"}
+                {item.student_name || "Unknown student"}
               </p>
+              {item.student_email && (
+                <p className="text-xs text-muted-foreground">
+                  {item.student_email}
+                </p>
+              )}
+              {item.student_department && (
+                <p className="text-xs text-muted-foreground">
+                  {item.student_department}
+                </p>
+              )}
             </div>
           </div>
 

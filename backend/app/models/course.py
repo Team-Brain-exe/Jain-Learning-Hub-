@@ -54,6 +54,11 @@ class Course(Base):
     media_assets = relationship("MediaAsset", back_populates="course", cascade="all, delete-orphan")
     ai_review_jobs = relationship("AIReviewJob", back_populates="course", cascade="all, delete-orphan", order_by="AIReviewJob.created_at.desc()")
 
+    @property
+    def has_versioned_lessons(self) -> bool:
+        return any(lesson.versions for module in self.modules for lesson in module.lessons)
+
+
 class Module(Base):
     __tablename__ = "modules"
 

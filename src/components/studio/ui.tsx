@@ -234,11 +234,16 @@ export function RequireCreatorAccess({
     return (
       <Blocked
         title="Approved upload permission required"
-        body="Creator Studio becomes available after faculty approves at least one upload permission."
+        body="Creator Studio becomes available after faculty approves your course proposal or upload permission."
       >
-        <Link to="/my-permissions" className={btn}>
-          Manage upload permissions
-        </Link>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link to="/proposals" className={btn}>
+            Submit course proposal
+          </Link>
+          <Link to="/my-permissions" className={btnOutline}>
+            Manage upload permissions
+          </Link>
+        </div>
       </Blocked>
     );
   }

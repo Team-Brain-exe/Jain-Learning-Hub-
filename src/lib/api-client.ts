@@ -83,6 +83,7 @@ export interface BackendCourse {
   created_at: string;
   updated_at: string;
   modules: BackendModule[];
+  has_versioned_lessons?: boolean;
 }
 
 export interface BackendEnrollment {
@@ -219,6 +220,25 @@ export class ApiError extends Error {
   }
 }
 
+const unauthorizedListeners = new Set<() => void>();
+
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyUnauthorized(): void {
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors so auth state cleanup still completes.
+    }
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -260,6 +280,7 @@ export async function apiRequest<T>(
 
     if (response.status === 401 && effectiveToken) {
       setStoredToken(null);
+      notifyUnauthorized();
     }
 
     throw new ApiError(response.status, message);
@@ -491,6 +512,9 @@ export interface UploadPermissionRequest {
 export interface UploadPermissionResponse {
   id: string;
   student_id: string;
+  student_name?: string | null;
+  student_email?: string | null;
+  student_department?: string | null;
   faculty_id: string;
   title: string;
   content_type: string;
@@ -811,6 +835,7 @@ export interface CertificatePublicVerification {
   recipient_name: string;
   course_title: string;
   certificate_type: string;
+  is_sample?: boolean;
   issued_at: string;
 }
 
@@ -905,6 +930,7 @@ export async function uploadCourseVideo(
   file: File,
   permissionId: string,
   courseId?: string,
+  signal?: AbortSignal,
 ): Promise<BackendMediaAsset> {
   const allowedTypes = [
     "video/mp4",
@@ -928,6 +954,7 @@ export async function uploadCourseVideo(
     "/api/uploads/request",
     {
       method: "POST",
+      signal: signal ?? null,
       body: JSON.stringify({
         permission_id: permissionId,
         course_id: courseId,
@@ -950,6 +977,7 @@ export async function uploadCourseVideo(
       "Content-Type": file.type,
     },
     body: file,
+    signal: signal ?? null,
   });
 
   if (!uploadResponse.ok) {
@@ -962,6 +990,7 @@ export async function uploadCourseVideo(
     "/api/uploads/finalize",
     {
       method: "POST",
+      signal: signal ?? null,
       body: JSON.stringify({
         permission_id: permissionId,
         asset_id: session.asset_id,
@@ -1023,8 +1052,38 @@ export function assignCourseReviewer(courseId: string, reviewerId: string) {
   );
 }
 
+// ----------------- ERROR HELPERS -----------------
 
-// ----------------- COURSE PROPOSAL SUBMISSION & REVIEW -----------------
+export function isSessionExpiredError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 401;
+}
+
+export function isPermissionError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 403 || err.status === 409);
+}
+
+export function formatApiError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) {
+      return "Your session has expired. Please sign in again to continue.";
+    }
+    if (err.status === 403) {
+      return err.message || "You do not have permission to perform this action.";
+    }
+    return err.message || fallback;
+  }
+  return err instanceof Error ? err.message : fallback;
+}
+
+// ----------------- COURSE PROPOSALS -----------------
+
+export type ProposalStatus =
+  | "DRAFT"
+  | "PENDING"
+  | "UNDER_REVIEW"
+  | "CHANGES_REQUESTED"
+  | "APPROVED"
+  | "REJECTED";
 
 export interface CourseProposalDocumentItem {
   id: string;
@@ -1073,7 +1132,7 @@ export interface CourseProposalResponse {
   planned_content: string;
   content_format: string;
   sample_asset_id?: string | null;
-  status: "DRAFT" | "PENDING" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED";
+  status: ProposalStatus;
   current_version: number;
   latest_feedback?: string | null;
   linked_permission_id?: string | null;
@@ -1098,8 +1157,26 @@ export interface CourseProposalCreatePayload {
   faculty_id?: string;
 }
 
+export interface CreatorStudioAccessResponse {
+  proposal_id: string;
+  proposal_status: ProposalStatus;
+  can_access_creator_studio: boolean;
+  linked_permission_id?: string | null;
+  unlocked_course_id?: string | null;
+  message: string;
+}
+
 export function fetchMyCourseProposals() {
-  return apiRequest<CourseProposalResponse[]>("/api/course-proposals/me", { method: "GET" });
+  return apiRequest<CourseProposalResponse[]>("/api/course-proposals/me", {
+    method: "GET",
+  });
+}
+
+export function fetchCourseProposalDetail(id: string) {
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(id)}`,
+    { method: "GET" },
+  );
 }
 
 export function createCourseProposal(payload: CourseProposalCreatePayload) {
@@ -1109,17 +1186,28 @@ export function createCourseProposal(payload: CourseProposalCreatePayload) {
   });
 }
 
-export function updateCourseProposal(id: string, payload: Partial<CourseProposalCreatePayload>) {
-  return apiRequest<CourseProposalResponse>(`/api/course-proposals/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    body: JSON.stringify(payload),
-  });
+export function updateCourseProposal(
+  id: string,
+  payload: Partial<CourseProposalCreatePayload>,
+) {
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
 }
 
 export function submitCourseProposal(id: string) {
-  return apiRequest<CourseProposalResponse>(`/api/course-proposals/${encodeURIComponent(id)}/submit`, {
-    method: "POST",
-  });
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(id)}/submit`,
+    { method: "POST" },
+  );
+}
+
+export function resubmitCourseProposal(id: string) {
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(id)}/resubmit`,
+    { method: "POST" },
+  );
 }
 
 export function uploadCourseProposalDocuments(id: string, files: File[]) {
@@ -1154,6 +1242,12 @@ export function submitProposalReviewDecision(
   );
 }
 
+export function checkCreatorStudioProposalAccess(proposalId: string) {
+  return apiRequest<CreatorStudioAccessResponse>(
+    `/api/course-proposals/${encodeURIComponent(proposalId)}/creator-access`,
+    { method: "GET" },
+  );
+}
 export function getProposalDocumentDownloadUrl(proposalId: string, docId: string) {
   return `${API_BASE_URL}/api/course-proposals/${encodeURIComponent(proposalId)}/documents/${encodeURIComponent(docId)}/download`;
 }
@@ -1172,8 +1266,16 @@ export async function downloadCourseProposalDocument(
     method: "GET",
     headers,
   });
+  if (response.status === 401) {
+    setStoredToken(null);
+    notifyUnauthorized();
+    throw new ApiError(401, "Your session has expired. Please sign in again.");
+  }
   if (!response.ok) {
-    throw new Error(`Failed to download document (${response.status}).`);
+    throw new ApiError(
+      response.status,
+      `Failed to download document (${response.status}).`,
+    );
   }
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);
@@ -1184,4 +1286,250 @@ export async function downloadCourseProposalDocument(
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(objectUrl);
+}
+
+// ----------------- INCREMENTAL MODULES, LESSONS & PUBLISHING -----------------
+
+export type LessonVersionStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "IN_REVIEW"
+  | "UNDER_REVIEW"
+  | "CHANGES_REQUESTED"
+  | "APPROVED"
+  | "REJECTED"
+  | "PUBLISHED";
+
+export interface LessonVersionResponse {
+  id: string;
+  lesson_id: string;
+  version_number: number;
+  title: string;
+  content?: string | null;
+  duration_minutes: number;
+  media_asset_id?: string | null;
+  status: LessonVersionStatus;
+  feedback?: string | null;
+  is_live: boolean;
+  publish_at?: string | null;
+  published_at?: string | null;
+}
+
+export interface ModuleAuthoringResponse {
+  id: string;
+  course_id: string;
+  title: string;
+  description?: string | null;
+  order_index: number;
+}
+
+export function createCourseModule(
+  courseId: string,
+  payload: { title: string; description?: string | null; order_index?: number },
+) {
+  return apiRequest<ModuleAuthoringResponse>(
+    `/api/courses/${encodeURIComponent(courseId)}/modules`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export function updateCourseModule(
+  moduleId: string,
+  payload: { title?: string; description?: string | null; order_index?: number },
+) {
+  return apiRequest<ModuleAuthoringResponse>(
+    `/api/modules/${encodeURIComponent(moduleId)}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
+}
+
+export function deleteCourseModule(moduleId: string) {
+  return apiRequest<void>(`/api/modules/${encodeURIComponent(moduleId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function createModuleLesson(
+  moduleId: string,
+  payload: {
+    title: string;
+    content?: string | null;
+    duration_minutes?: number;
+    media_asset_id?: string | null;
+    order_index?: number;
+  },
+) {
+  return apiRequest<LessonVersionResponse>(
+    `/api/modules/${encodeURIComponent(moduleId)}/lessons`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export function updateLessonDraft(
+  lessonId: string,
+  payload: {
+    title?: string;
+    content?: string | null;
+    duration_minutes?: number;
+    media_asset_id?: string | null;
+    order_index?: number;
+  },
+) {
+  return apiRequest<LessonVersionResponse>(
+    `/api/lessons/${encodeURIComponent(lessonId)}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
+}
+
+export function deleteCourseLesson(lessonId: string) {
+  return apiRequest<void>(`/api/lessons/${encodeURIComponent(lessonId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchLessonVersions(lessonId: string) {
+  return apiRequest<LessonVersionResponse[]>(
+    `/api/lessons/${encodeURIComponent(lessonId)}/versions`,
+    { method: "GET" },
+  );
+}
+
+export function submitLessonForReview(lessonId: string) {
+  return apiRequest<LessonVersionResponse>(
+    `/api/lessons/${encodeURIComponent(lessonId)}/submit`,
+    { method: "POST" },
+  );
+}
+
+export function publishLessonVersion(
+  versionId: string,
+  publishAtIso?: string | null,
+) {
+  return apiRequest<LessonVersionResponse>(
+    `/api/lesson-versions/${encodeURIComponent(versionId)}/publish`,
+    {
+      method: "POST",
+      body: JSON.stringify(
+        publishAtIso ? { publish_at: publishAtIso } : {},
+      ),
+    },
+  );
+}
+
+export function cancelLessonSchedule(versionId: string) {
+  return apiRequest<LessonVersionResponse>(
+    `/api/lesson-versions/${encodeURIComponent(versionId)}/schedule`,
+    { method: "DELETE" },
+  );
+}
+
+// ----------------- PUBLIC FACULTY INVITATION WORKFLOW -----------------
+
+export interface PublicFacultyProposal {
+  id: string;
+  title: string;
+  content_type: string;
+  format: string;
+  description?: string | null;
+  status: string;
+  student_name: string;
+  faculty_name: string;
+  faculty_email?: string | null;
+  created_at: string;
+}
+
+export interface PublicProposalDocument {
+  id: string;
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+}
+
+export function fetchPublicFacultyProposal(invitationToken: string) {
+  return apiRequest<PublicFacultyProposal>(
+    `/api/upload-permissions/public/faculty-proposals/${encodeURIComponent(invitationToken)}`,
+    { method: "GET" },
+    "",
+  );
+}
+
+export function fetchPublicProposalDocuments(invitationToken: string) {
+  return apiRequest<PublicProposalDocument[]>(
+    `/api/upload-permissions/public/faculty-proposals/${encodeURIComponent(invitationToken)}/documents`,
+    { method: "GET" },
+    "",
+  );
+}
+
+export async function downloadPublicProposalDocument(
+  invitationToken: string,
+  documentId: string,
+  fileName: string,
+): Promise<void> {
+  const url = `${API_BASE_URL}/api/upload-permissions/public/faculty-proposals/${encodeURIComponent(invitationToken)}/documents/${encodeURIComponent(documentId)}`;
+  const response = await fetch(url, { method: "GET" });
+  if (!response.ok) {
+    let message = `Unable to download document (${response.status}).`;
+    try {
+      const data: unknown = await response.json();
+      if (data && typeof data === "object" && "detail" in data && typeof data.detail === "string") {
+        message = data.detail;
+      }
+    } catch {
+      // keep default message
+    }
+    throw new ApiError(response.status, message);
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
+}
+
+export function submitPublicFacultyDecision(
+  invitationToken: string,
+  payload: { decision: "approved" | "rejected"; remarks?: string },
+) {
+  return apiRequest<{
+    id: string;
+    status: string;
+    remarks?: string | null;
+    decision_timestamp?: string | null;
+  }>(
+    `/api/upload-permissions/public/faculty-proposals/${encodeURIComponent(invitationToken)}/decision`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    "",
+  );
+}
+
+export interface PendingLessonReview extends LessonVersionResponse {
+  course_id: string;
+  course_title: string;
+  module_title: string;
+}
+
+export type LessonReviewDecision = "approve" | "reject" | "request_changes";
+
+export function fetchPendingLessonReviews() {
+  return apiRequest<PendingLessonReview[]>("/api/lesson-reviews/pending", {
+    method: "GET",
+  });
+}
+
+export function reviewLessonVersion(
+  versionId: string,
+  payload: { decision: LessonReviewDecision; feedback?: string },
+) {
+  return apiRequest<LessonVersionResponse>(
+    `/api/lesson-versions/${encodeURIComponent(versionId)}/review`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
 }

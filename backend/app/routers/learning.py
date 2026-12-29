@@ -6,6 +6,7 @@ from typing import List
 
 from app.database import get_db
 from app.models.course import Course, Lesson, Module, CourseLifecycleStatus
+from app.services.lesson_service import visible_lessons, is_visible
 from app.models.learning import Enrollment, LessonProgress, Quiz, QuizQuestion, QuizAttempt
 from app.schemas.learning import (
     EnrollmentResponse,
@@ -38,12 +39,7 @@ def sync_enrollment_completion(
     Evaluates whether student has completed both required lessons and passing quiz.
     Maintains enrollment.completed_at accurately regardless of completion order.
     """
-    all_lessons = (
-        db.query(Lesson)
-        .join(Module, Lesson.module_id == Module.id)
-        .filter(Module.course_id == course_id)
-        .all()
-    )
+    all_lessons = visible_lessons(db, course_id)
     total_lessons = len(all_lessons)
     lesson_ids = [l.id for l in all_lessons]
 
@@ -68,7 +64,8 @@ def sync_enrollment_completion(
     else:
         quiz_done = True
 
-    if lessons_done and quiz_done:
+    published = db.query(Course.status).filter(Course.id == course_id).scalar() == CourseLifecycleStatus.PUBLISHED
+    if published and lessons_done and quiz_done:
         if not enrollment.completed_at:
             enrollment.completed_at = datetime.now(timezone.utc)
     else:
@@ -128,7 +125,7 @@ def enroll_in_course(
     if not course:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
 
-    if course.status != CourseLifecycleStatus.PUBLISHED:
+    if course.status != CourseLifecycleStatus.PUBLISHED and not visible_lessons(db, course.id):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot enroll: Course is not published."
@@ -168,6 +165,9 @@ def update_lesson_progress(
     """
     lesson = db.query(Lesson).filter(Lesson.id == id).first()
     if not lesson:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson not found.")
+
+    if not is_visible(lesson, lesson.module.course):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson not found.")
 
     # Verify student is enrolled in the parent course
@@ -239,12 +239,7 @@ def get_course_progress(
         )
 
     # Calculate total lessons in course
-    all_lessons = (
-        db.query(Lesson)
-        .join(Module, Lesson.module_id == Module.id)
-        .filter(Module.course_id == course.id)
-        .all()
-    )
+    all_lessons = visible_lessons(db, course.id)
     total_lessons = len(all_lessons)
     lesson_ids = [l.id for l in all_lessons]
 

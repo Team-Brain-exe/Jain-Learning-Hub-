@@ -1,3 +1,4 @@
+
 # Logs
 logs
 *.log
@@ -7,6 +8,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies and build output
 node_modules
 dist
 dist-ssr
@@ -40,15 +42,21 @@ __pycache__/
 .pytest_cache/
 *.db
 
+# Local databases and backups (never commit data)
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+backend/dev_data/
+
+# Local uploaded proposal storage
+backend/storage_objects/
+
 # Local environment variables
 .env
 .env.*
 !.env.example
 
-
 # Subagent-driven-development working files
 .superpowers/
 
-
-# Local uploaded proposal storage
-backend/storage_objects/

@@ -1,6 +1,6 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 import {
   createMemoryHistory,
@@ -28,6 +28,7 @@ import {
 } from "@/lib/api-client";
 import { platform, homeFor } from "@/data/platform";
 import { RequireRole } from "@/components/studio/ui";
+import { Register } from "@/routes/register";
 
 function AuthState() {
   const { isRestoring, isSignedIn } = useAuth();
@@ -139,7 +140,7 @@ describe("Phase 1: Auth & API client integration", () => {
 
     it("maps routes correctly for each mapped role", () => {
       expect(homeFor(mapBackendRole("student"))).toBe("/my-learning");
-      expect(homeFor(mapBackendRole("faculty"))).toBe("/faculty");
+      expect(homeFor(mapBackendRole("faculty"))).toBe("/");
       expect(homeFor(mapBackendRole("admin"))).toBe("/admin");
     });
   });
@@ -232,7 +233,7 @@ describe("Phase 1: Auth & API client integration", () => {
       expect(user.id).toBe("fac_cs_01");
       expect(user.role).toBe("reviewer");
       expect(user.name).toBe("Dr. Ramesh Rao");
-      expect(homeFor(user.role)).toBe("/faculty");
+      expect(homeFor(user.role)).toBe("/");
     });
 
     it("handles 403 unverified faculty accounts properly", async () => {
@@ -415,6 +416,137 @@ describe("Phase 1: Auth & API client integration", () => {
 
       expect(screen.getByText("Protected Content Visible")).toBeInTheDocument();
       expect(screen.queryByText("Sign in required")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("F2 Auth & Session UI Review", () => {
+    function AuthSnapshot() {
+      const { user, token, isSignedIn } = useAuth();
+      return (
+        <div>
+          <span data-testid="signed-in">{String(isSignedIn)}</span>
+          <span data-testid="token-present">{String(Boolean(token))}</span>
+          <span data-testid="user-email">{user?.email ?? "none"}</span>
+        </div>
+      );
+    }
+
+    it("clears in-memory auth state as well as localStorage when any API request returns 401", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: "live-jwt-token",
+            token_type: "bearer",
+            role: "student",
+            name: "Live Student",
+            user_id: "stu-live-1",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      await act(async () => {
+        await signIn("live@jain.edu", "ValidPassword123!");
+      });
+
+      await act(async () => {
+        renderWithRouter(<AuthSnapshot />);
+      });
+
+      expect(screen.getByTestId("signed-in")).toHaveTextContent("true");
+      expect(screen.getByTestId("token-present")).toHaveTextContent("true");
+      expect(screen.getByTestId("user-email")).toHaveTextContent("live@jain.edu");
+
+      // Subsequent backend request returns 401
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Token expired" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+      await expect(apiRequest("/api/courses")).rejects.toThrow("Token expired");
+
+      await waitFor(() => {
+        expect(getStoredToken()).toBeNull();
+        expect(screen.getByTestId("signed-in")).toHaveTextContent("false");
+        expect(screen.getByTestId("token-present")).toHaveTextContent("false");
+        expect(screen.getByTestId("user-email")).toHaveTextContent("none");
+      });
+    });
+
+    it("keeps demo login separate from backend token sessions and blocks protected routes after sign-out", async () => {
+      await act(async () => {
+        renderWithRouter(
+          <>
+            <AuthSnapshot />
+            <RequireRole roles={["learner"]}>
+              <div>Learner Dashboard</div>
+            </RequireRole>
+          </>,
+        );
+      });
+
+      act(() => {
+        signInDemo("u-learner");
+      });
+
+      expect(screen.getByTestId("signed-in")).toHaveTextContent("true");
+      expect(screen.getByTestId("token-present")).toHaveTextContent("false");
+      expect(screen.getByText("Learner Dashboard")).toBeInTheDocument();
+
+      act(() => {
+        signOut();
+      });
+
+      expect(screen.getByTestId("signed-in")).toHaveTextContent("false");
+      expect(screen.getByText("Sign in required")).toBeInTheDocument();
+      expect(screen.queryByText("Learner Dashboard")).not.toBeInTheDocument();
+    });
+
+    it("handles registration success followed by automatic sign-in failure with a recovery link", async () => {
+      vi.spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ id: "u-new" }), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ detail: "Invalid credentials" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+
+      await act(async () => {
+        renderWithRouter(<Register />);
+      });
+
+      fireEvent.change(screen.getByPlaceholderText(/your full name/i), {
+        target: { value: "New Student" },
+      });
+      fireEvent.change(screen.getByPlaceholderText(/your university email/i), {
+        target: { value: "newstudent@jain.edu" },
+      });
+      fireEvent.change(screen.getByPlaceholderText(/at least 12 characters/i), {
+        target: { value: "StrongPassword123!" },
+      });
+      fireEvent.change(screen.getByPlaceholderText(/re-enter password/i), {
+        target: { value: "StrongPassword123!" },
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          /your account was created, but automatic sign-in failed/i,
+        );
+      });
+      expect(screen.getByRole("link", { name: /go to sign in/i })).toHaveAttribute(
+        "href",
+        "/login",
+      );
     });
   });
 });
