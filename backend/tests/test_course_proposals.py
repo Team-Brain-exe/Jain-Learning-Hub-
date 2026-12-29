@@ -371,5 +371,60 @@ def test_revision_resubmission_version_history_and_creator_studio_lock(client, a
     )
     assert reuse_create.status_code == 409
 
+    # Also blocked when passing permission_id directly without proposal_id
+    reuse_via_perm = client.post(
+        "/api/courses",
+        json={
+            "permission_id": app_data["linked_permission_id"],
+            "title": "Duplicate Via Permission",
+            "category": "academic",
+            "level": "beginner",
+        },
+        headers=auth_headers["student_101"],
+    )
+    assert reuse_via_perm.status_code == 409
+
     detail = client.get(f"/api/course-proposals/{p_id}", headers=auth_headers["student_101"]).json()
     assert detail["unlocked_course_id"] == created_course_id
+
+
+def test_submit_requires_faculty_and_unassigned_visible_in_faculty_queue(
+    client, db_session, auth_headers
+):
+    from app.models.course_proposal import CourseProposal, ProposalStatus
+
+    # 1. Draft without faculty_id cannot be submitted directly
+    draft = client.post(
+        "/api/course-proposals",
+        json={
+            "title": "Unassigned Proposal Test",
+            "description": "Testing mandatory reviewer assignment on submission.",
+            "subject": "Software Engineering",
+            "objectives": "Learn clean architecture and testing",
+            "planned_content": "Module 1: Architecture, Module 2: Testing",
+        },
+        headers=auth_headers["student_101"],
+    )
+    assert draft.status_code == 201
+    p_id = draft.json()["id"]
+
+    sub_fail = client.post(f"/api/course-proposals/{p_id}/submit", headers=auth_headers["student_101"])
+    assert sub_fail.status_code == 400
+    assert "faculty reviewer" in sub_fail.json()["detail"].lower()
+
+    # 2. If an unassigned UNDER_REVIEW proposal exists, faculty queue still surfaces it and allows assignment
+    row = db_session.query(CourseProposal).filter(CourseProposal.id == p_id).first()
+    row.status = ProposalStatus.UNDER_REVIEW
+    db_session.commit()
+
+    queue_res = client.get("/api/course-proposals/reviews/pending", headers=auth_headers["fac_1"])
+    assert queue_res.status_code == 200
+    assert any(p["id"] == p_id for p in queue_res.json())
+
+    assign_res = client.post(
+        f"/api/course-proposals/{p_id}/assign-reviewer",
+        json={"faculty_id": "fac_1"},
+        headers=auth_headers["fac_1"],
+    )
+    assert assign_res.status_code == 200
+    assert assign_res.json()["faculty_id"] == "fac_1"
