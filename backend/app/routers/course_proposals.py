@@ -215,7 +215,9 @@ def list_pending_proposal_reviews(
         CourseProposal.status.in_([ProposalStatus.PENDING, ProposalStatus.UNDER_REVIEW])
     )
     if user.role == "faculty":
-        query = query.filter(CourseProposal.faculty_id == user.id)
+        query = query.filter(
+            (CourseProposal.faculty_id == user.id) | (CourseProposal.faculty_id.is_(None))
+        )
     return query.order_by(CourseProposal.updated_at.desc()).all()
 
 
@@ -352,10 +354,14 @@ def _submit_proposal_impl(
             detail=f"Cannot submit proposal in '{proposal.status.value}' state.",
         )
 
+    if not proposal.faculty_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A verified faculty reviewer must be assigned before submitting a proposal for review.",
+        )
+
     now = datetime.now(timezone.utc)
-    assigned_faculty = None
-    if proposal.faculty_id:
-        assigned_faculty = _get_verified_faculty(db, proposal.faculty_id)
+    assigned_faculty = _get_verified_faculty(db, proposal.faculty_id)
     proposal.status = ProposalStatus.UNDER_REVIEW
     proposal.submitted_at = now
     proposal.updated_at = now
@@ -591,7 +597,9 @@ def list_faculty_assigned_proposals(
 
     query = db.query(CourseProposal)
     if user.role == "faculty":
-        query = query.filter(CourseProposal.faculty_id == user.id)
+        query = query.filter(
+            (CourseProposal.faculty_id == user.id) | (CourseProposal.faculty_id.is_(None))
+        )
     return query.order_by(CourseProposal.updated_at.desc()).all()
 
 
