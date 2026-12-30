@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, Award, Printer, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Award, Printer } from "lucide-react";
 import { usePlatform } from "@/data/platform";
 import { JgiLogo } from "@/components/layout/Brand";
 import { fmtDate, RequireRole } from "@/components/studio/ui";
@@ -39,8 +38,6 @@ function View() {
       </div>
     );
 
-  const url = typeof window !== "undefined" ? `${window.location.origin}/verify/${cert.id}` : `/verify/${cert.id}`;
-
   return (
     <div className="home min-h-screen bg-background print:bg-white">
       <div className="mx-auto max-w-5xl px-2 pb-16 pt-2 sm:px-4 sm:pt-3 print:p-0">
@@ -50,14 +47,15 @@ function View() {
             <ArrowLeft className="h-4 w-4" />Certificates
           </Link>
           <div className="flex flex-wrap gap-2">
-            <Link to="/verify/$certificateId" params={{ certificateId: cert.id }} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/40 px-4 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10">
-              <ShieldCheck className="h-4 w-4" />Verify page
-            </Link>
             <button className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-5 text-sm font-semibold text-navy transition hover:bg-(--h-yel)" onClick={() => window.print()}>
               <Printer className="h-4 w-4" />Print / Save as PDF
             </button>
           </div>
         </div>
+
+        <p className="mb-4 rounded-[22px] border border-border bg-(--h-yel-l) p-3 text-center text-sm font-semibold text-navy">
+          Demo certificate stored in this browser. It is not an issued university certificate.
+        </p>
 
         {/* The certificate */}
         <article className="relative overflow-hidden rounded-[28px] border border-border bg-card shadow-card print:rounded-none print:border-0 print:shadow-none">
@@ -86,12 +84,9 @@ function View() {
                 <div><dt className="text-xs text-muted-foreground">Issued on</dt><dd className="font-semibold text-navy">{fmtDate(cert.issuedAt)}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Authorised by</dt><dd className="font-semibold text-navy">{cert.issuedBy}</dd></div>
               </dl>
-              <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:text-right">
-                <div className="rounded-[14px] border border-border bg-white p-2"><QRCodeSVG value={url} size={88} /></div>
-                <div>
-                  <p className="font-mono text-xs font-semibold text-navy">{cert.id}</p>
-                  <p className="text-xs text-muted-foreground">Verify at /verify/{cert.id}</p>
-                </div>
+              <div className="sm:text-right">
+                <p className="font-mono text-xs font-semibold text-navy">{cert.id}</p>
+                <p className="text-xs text-muted-foreground">Demo ID, cannot be verified</p>
               </div>
             </div>
 

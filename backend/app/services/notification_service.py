@@ -234,48 +234,50 @@ class EmailNotificationService:
         proposal_id: str,
         proposal_title: str,
         student_message: str = "",
+        subject: str = "",
+        version_number: int = 1,
     ) -> Dict[str, Any]:
         frontend_url = (
-            os.getenv("FRONTEND_BASE_URL", "http://localhost:8080")
-            .strip()
-            .rstrip("/")
-        )
+            os.getenv("FRONTEND_BASE_URL") or "http://localhost:8080"
+        ).strip().rstrip("/")
 
         review_url = (
-            f"{frontend_url}/faculty/proposals/"
+            f"{frontend_url}/faculty/proposal/"
             f"{quote(str(proposal_id), safe='')}"
         )
 
-        result = {
-            "status": "FAILED",
-            "recipient": faculty_email,
-            "review_url": review_url,
-        }
+        safe_title = " ".join((proposal_title or "").split())
+        safe_subject = " ".join((subject or "").split())
+        safe_student_message = (student_message or "").strip()
 
         body_text = (
             f"Dear {faculty_name},\n\n"
-            f"A course proposal has been assigned to you for review "
+            f"A student has submitted a course proposal "
+            f"(version {version_number}) for your review "
             f"on JAIN Learning Hub.\n\n"
             f"Student: {student_name}\n"
-            f"Proposal: {proposal_title}\n"
-            f"Student message: {student_message or 'No additional message'}\n\n"
+            f"Title: {safe_title}\n"
+            f"Subject: {safe_subject or 'Not provided'}\n"
+            f"Student message: "
+            f"{safe_student_message or 'No additional message'}\n\n"
             f"Review the proposal:\n{review_url}\n\n"
-            f"Please sign in with your faculty account to review "
-            f"the proposal.\n\n"
+            f"Please sign in with your authorized faculty account "
+            f"to approve, request changes, or reject this proposal.\n\n"
             f"JAIN Learning Hub"
         )
 
         sent = _send_email_with_failover(
             to_email=faculty_email,
-            subject=f"JAIN Learning Hub - Proposal Review: {proposal_title}",
+            subject=f"JAIN Learning Hub - Course Proposal Review: {safe_title}",
             body_text=body_text,
-            context_label=f"Proposal review email (proposal_id={proposal_id})",
+            context_label=f"Course proposal email (proposal_id={proposal_id})",
         )
 
-        if sent:
-            result["status"] = "SENT"
-
-        return result
+        return {
+            "status": "SENT" if sent else "FAILED",
+            "recipient": faculty_email,
+            "review_url": review_url,
+        }
 
     @staticmethod
     def send_student_proposal_decision_notification(
@@ -287,45 +289,72 @@ class EmailNotificationService:
         feedback: str = "",
     ) -> Dict[str, Any]:
         frontend_url = (
-            os.getenv("FRONTEND_BASE_URL", "http://localhost:8080")
-            .strip()
-            .rstrip("/")
-        )
+            os.getenv("FRONTEND_BASE_URL") or "http://localhost:8080"
+        ).strip().rstrip("/")
+
         proposal_url = f"{frontend_url}/proposals"
+        safe_title = " ".join((proposal_title or "").split())
+        decision_clean = (decision or "").lower().strip()
+        safe_feedback = (feedback or "").strip()
 
-        decision_labels = {
-            "approve": "approved",
-            "reject": "rejected",
-            "request_changes": "returned for changes",
-        }
-        decision_text = decision_labels.get(decision, decision)
+        if decision_clean == "approve":
+            email_subject = (
+                f"JAIN Learning Hub - Course Proposal Approved: {safe_title}"
+            )
+            status_line = (
+                "Your course proposal has been APPROVED. "
+                "Creator Studio access is now unlocked for this course."
+            )
+        elif decision_clean == "request_changes":
+            email_subject = (
+                f"JAIN Learning Hub - Changes Requested on Proposal: {safe_title}"
+            )
+            status_line = (
+                "A faculty reviewer has requested changes "
+                "on your course proposal."
+            )
+        elif decision_clean == "reject":
+            email_subject = (
+                f"JAIN Learning Hub - Course Proposal Rejected: {safe_title}"
+            )
+            status_line = "Your course proposal was not approved at this time."
+        else:
+            email_subject = (
+                f"JAIN Learning Hub - Course Proposal Decision: {safe_title}"
+            )
+            status_line = (
+                f"Your course proposal decision is: {decision or 'updated'}."
+            )
 
-        result = {
-            "status": "FAILED",
-            "recipient": student_email,
-            "proposal_url": proposal_url,
-        }
+        feedback_block = (
+            f"Faculty feedback:\n{safe_feedback}\n\n"
+            if safe_feedback
+            else ""
+        )
 
         body_text = (
-            f"Dear {student_name},\\n\\n"
-            f"Your course proposal has been {decision_text}.\\n\\n"
-            f"Proposal: {proposal_title}\\n"
-            f"Faculty feedback: {feedback or 'No additional feedback'}\\n\\n"
-            f"You can view your proposal here:\\n{proposal_url}\\n\\n"
+            f"Dear {student_name},\n\n"
+            f"{status_line}\n\n"
+            f"Proposal: {safe_title}\n\n"
+            f"{feedback_block}"
+            f"View your proposal:\n{proposal_url}\n\n"
             f"JAIN Learning Hub"
         )
 
         sent = _send_email_with_failover(
             to_email=student_email,
-            subject=f"JAIN Learning Hub - Proposal Update: {proposal_title}",
+            subject=email_subject,
             body_text=body_text,
-            context_label=f"Student proposal decision email (proposal_id={proposal_id})",
+            context_label=(
+                f"Student proposal decision email (proposal_id={proposal_id})"
+            ),
         )
 
-        if sent:
-            result["status"] = "SENT"
-
-        return result
+        return {
+            "status": "SENT" if sent else "FAILED",
+            "recipient": student_email,
+            "proposal_url": proposal_url,
+        }
 
     @staticmethod
     def notify_assigned_course_reviewer(

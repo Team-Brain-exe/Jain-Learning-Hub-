@@ -334,3 +334,34 @@ describe("LessonWorkflowPanel on first load", () => {
     expect(screen.getByText(/^published lessons \(1\)/i)).toBeInTheDocument();
   });
 });
+
+describe("LessonWorkflowPanel video", () => {
+  it("saves a finalized upload against the lesson it was chosen for", async () => {
+    vi.spyOn(apiClient, "fetchLessonVersions").mockResolvedValue([]);
+    vi.spyOn(apiClient, "uploadCourseVideo").mockResolvedValue({
+      id: "asset-9",
+      upload_status: "FINALIZED",
+    } as apiClient.BackendMediaAsset);
+    const save = vi.spyOn(apiClient, "updateLessonDraft").mockResolvedValue({
+      id: "v9",
+      lesson_id: "les-draft",
+      version_number: 1,
+      title: "Linear Search",
+      duration_minutes: 15,
+      status: "DRAFT",
+      is_live: false,
+      media_asset_id: "asset-9",
+    });
+
+    render(<LessonWorkflowPanel course={baseCourse} onCourseReload={vi.fn()} />);
+    const [first] = await screen.findAllByLabelText("Lesson video");
+    await waitFor(() => expect(first).toBeEnabled());
+    fireEvent.change(first!, {
+      target: { files: [new File(["x"], "a.mp4", { type: "video/mp4" })] },
+    });
+
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith("les-draft", { media_asset_id: "asset-9" }),
+    );
+  });
+});

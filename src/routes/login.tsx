@@ -37,21 +37,25 @@ const SEEDED_CREDENTIALS = [
 ] as const;
 
 
-function Login() {
+export function Login() {
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { review } = Route.useSearch();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const users = usePlatform().users;
   const field =
     "mt-1.5 h-12 w-full rounded-2xl border border-border bg-card px-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/20";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthError(null);
     if (!email.trim() || !pw) {
-      toast.error("Please enter both email and password.");
+      const msg = "Please enter both email and password.";
+      setAuthError(msg);
+      toast.error(msg);
       return;
     }
     setIsSubmitting(true);
@@ -62,6 +66,7 @@ function Login() {
       else navigate({ to: homeFor(loggedInUser.role) });
     } catch (err: unknown) {
       const message = err instanceof ApiError ? err.message : "Failed to sign in. Please verify your credentials.";
+      setAuthError(message);
       toast.error(message);
     } finally {
       setIsSubmitting(false);
@@ -99,12 +104,24 @@ function Login() {
 
         <div className="mx-auto my-auto w-full max-w-[440px] py-10">
           <span className="inline-flex items-center rounded-full bg-(--h-yel) px-3 py-1 text-xs font-semibold text-navy">
-            {user ? "Signed in" : "Sign in"}
+            {user ? (token ? "Signed in (University account)" : "Demo mode (Offline)") : "Sign in"}
           </span>
           <h1 className="font-display mt-4 text-[clamp(38px,4vw,56px)] font-bold leading-[0.98] tracking-tight text-navy">
             {user ? <>Hi, <span className="text-primary">{user.name.split(/\s+/)[0]}.</span></> : <>Welcome <span className="text-primary">back.</span></>}
           </h1>
-          <p className="mt-3 text-base text-muted-foreground">{user ? "Switch account below or sign out." : "Sign in with your university account."}</p>
+          <p className="mt-3 text-base text-muted-foreground">
+            {user
+              ? token
+                ? "Signed in with your backend university account. Switch account below or sign out."
+                : "Currently browsing in offline demo mode. Sign in with your university account or switch demo roles below."
+              : "Sign in with your university account."}
+          </p>
+
+          {authError && (
+            <div role="alert" className="mt-5 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {authError}
+            </div>
+          )}
 
           {/* Quick autofill chips for testing live backend auth */}
           <div className="mt-7 flex flex-wrap items-center gap-2">

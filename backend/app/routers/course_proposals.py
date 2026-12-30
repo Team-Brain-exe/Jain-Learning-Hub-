@@ -1,103 +1,62 @@
 import logging
-import mimetypes
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import List
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, selectinload
-
+from app.core.auth_guards import CurrentUser, get_current_user, require_role
 from app.database import get_db
-from app.core.auth_guards import get_current_user
-from app.models.user import User
 from app.models.course_proposal import (
     CourseProposal,
-    CourseProposalVersion,
-    CourseProposalReview,
     CourseProposalDocument,
+    CourseProposalReview,
+    CourseProposalVersion,
+    ProposalReviewAction,
+    ProposalStatus,
 )
 from app.models.upload_permission import (
-    VerifiedFaculty,
-    UploadPermission,
     PermissionStatus,
+    UploadPermission,
+    VerifiedFaculty,
 )
-from app.schemas.course_proposal import (
-    CourseProposalCreate,
-    CourseProposalUpdate,
-    CourseProposalResponse,
-    CourseProposalDocumentResponse,
-    CourseProposalReviewRequest,
-    CreatorStudioAccessResponse,
-    CourseProposalLinkPermissionRequest,
-)
-from app.services.storage_service import StorageService
-from app.services.notification_service import EmailNotificationService
+from app.models.user import User
 from app.routers.proposal_documents import (
     ALLOWED_FILES,
     MAX_FILE_SIZE,
     MAX_FILES,
     validate_file_signature,
 )
+from app.schemas.course_proposal import (
+    CourseProposalCreateRequest,
+    CourseProposalResponse,
+    CourseProposalUpdateRequest,
+    CourseProposalLinkPermissionRequest,
+    CreatorStudioPermissionResponse,
+    ProposalDocumentResponse,
+    ProposalReviewDecisionRequest,
+    ProposalReviewResponse,
+    ProposalReviewerAssignRequest,
+    ProposalVersionResponse,
+)
+from app.services.notification_service import EmailNotificationService
+from app.services.storage_service import StorageService, sanitize_key_segment
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(
-    prefix="/api/course-proposals",
-    tags=["Course Proposals"],
+router = APIRouter(tags=["Course Proposals"])
+
+EDITABLE_PROPOSAL_STATUSES = (
+    ProposalStatus.DRAFT,
+    ProposalStatus.PENDING,
+    ProposalStatus.CHANGES_REQUESTED,
 )
 
-EDITABLE_STATUSES = {"DRAFT", "CHANGES_REQUESTED"}
-REVIEWABLE_STATUSES = {"PENDING", "UNDER_REVIEW"}
 
-
-class ReviewerAssignmentRequest(BaseModel):
-    faculty_id: str = Field(..., min_length=1, max_length=36)
-
-
-def now_utc():
-    return datetime.now(timezone.utc)
-
-
-def load_proposal(db: Session, proposal_id: str):
-    return (
-        db.query(CourseProposal)
-        .options(
-            selectinload(CourseProposal.documents),
-            selectinload(CourseProposal.versions),
-            selectinload(CourseProposal.reviews),
-        )
-        .filter(CourseProposal.id == proposal_id)
-        .first()
-    )
-
-
-def require_student(user):
-    if user.role != "student":
-        raise HTTPException(403, "Only students can perform this action")
-
-
-def require_admin(user):
-    if user.role != "admin":
-        raise HTTPException(403, "Administrator access required")
-
-
-def require_proposal_access(proposal, user):
-    if user.role == "admin":
-        return
-
-    if user.role == "student" and proposal.student_id == user.id:
-        return
-
-    if user.role == "faculty" and proposal.faculty_id == user.id:
-        return
-
-    raise HTTPException(403, "You do not have access to this proposal")
-
-
-def validate_faculty(db: Session, faculty_id: str):
+def _get_verified_faculty(db: Session, faculty_id: str) -> VerifiedFaculty:
     faculty = (
         db.query(VerifiedFaculty)
         .filter(
@@ -106,22 +65,42 @@ def validate_faculty(db: Session, faculty_id: str):
         )
         .first()
     )
-
     faculty_user = (
-        db.query(User)
-        .filter(User.id == faculty_id, User.role == "faculty")
-        .first()
+        db.query(User).filter(User.id == faculty_id, User.role == "faculty").first()
+    )
+    if not faculty or not faculty_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or unverified faculty reviewer selected.",
+        )
+    return faculty
+
+
+def _get_proposal_or_404(db: Session, proposal_id: str) -> CourseProposal:
+    proposal = db.query(CourseProposal).filter(CourseProposal.id == proposal_id).first()
+    if not proposal:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course proposal not found.",
+        )
+    return proposal
+
+
+def _assert_proposal_viewer(proposal: CourseProposal, user: CurrentUser) -> None:
+    if user.role == "admin":
+        return
+    if user.id in (proposal.student_id, proposal.faculty_id):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Access denied: You are not authorized to access this course proposal.",
     )
 
-    if not faculty or not faculty_user:
-        raise HTTPException(400, "Selected faculty member is not verified and active")
 
-    return faculty_user
-
-
-def create_version(db: Session, proposal: CourseProposal):
-    version = CourseProposalVersion(
-        id=str(uuid.uuid4()),
+def _record_version_snapshot(
+    db: Session, proposal: CourseProposal
+) -> CourseProposalVersion:
+    snap = CourseProposalVersion(
         proposal_id=proposal.id,
         version_number=proposal.current_version,
         title=proposal.title,
@@ -132,523 +111,410 @@ def create_version(db: Session, proposal: CourseProposal):
         content_format=proposal.content_format,
         sample_asset_id=proposal.sample_asset_id,
     )
-    db.add(version)
-    return version
+    db.add(snap)
+    return snap
 
 
-def ensure_initial_version(db: Session, proposal: CourseProposal):
-    existing = (
-        db.query(CourseProposalVersion)
-        .filter(
-            CourseProposalVersion.proposal_id == proposal.id,
-            CourseProposalVersion.version_number == proposal.current_version,
+def _notify_assigned_faculty(
+    faculty: VerifiedFaculty, user: CurrentUser, proposal: CourseProposal
+) -> None:
+    try:
+        EmailNotificationService.send_faculty_proposal_review_notification(
+            faculty_email=faculty.email,
+            faculty_name=faculty.name,
+            student_name=user.name,
+            proposal_id=proposal.id,
+            proposal_title=proposal.title,
+            subject=proposal.subject,
+            version_number=proposal.current_version,
         )
-        .first()
-    )
-    if not existing:
-        create_version(db, proposal)
+    except Exception as exc:
+        logger.warning(
+            "Faculty proposal notification failed for %s: %s",
+            proposal.id,
+            type(exc).__name__,
+        )
 
 
-def proposal_response(db: Session, proposal_id: str):
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-    return proposal
+def _notify_student_decision(
+    db: Session,
+    proposal: CourseProposal,
+    decision: ProposalReviewAction,
+    feedback: str,
+) -> None:
+    try:
+        student = db.query(User).filter(User.id == proposal.student_id).first()
+        if not student or not student.email:
+            return
+        EmailNotificationService.send_student_proposal_decision_notification(
+            student_email=student.email,
+            student_name=student.name,
+            proposal_id=proposal.id,
+            proposal_title=proposal.title,
+            decision=decision.value,
+            feedback=feedback,
+        )
+    except Exception as exc:
+        logger.warning(
+            "Student proposal decision email failed for %s: %s",
+            proposal.id,
+            type(exc).__name__,
+        )
 
 
-# Static reviewer queue route
-@router.get("/reviews/pending", response_model=list[CourseProposalResponse])
-def pending_proposals(
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    if user.role not in ("faculty", "admin"):
-        raise HTTPException(403, "Faculty or administrator access required")
-
-    query = db.query(CourseProposal).filter(
-        CourseProposal.status.in_(REVIEWABLE_STATUSES)
-    )
-
-    if user.role == "faculty":
-        query = query.filter(CourseProposal.faculty_id == user.id)
-
-    proposals = query.order_by(CourseProposal.submitted_at.asc()).all()
-    return [proposal_response(db, item.id) for item in proposals]
-
-
-@router.get(
-    "/admin/assignment-queue",
-    response_model=list[CourseProposalResponse],
-)
-def admin_assignment_queue(
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    require_admin(user)
-
-    assignment_statuses = REVIEWABLE_STATUSES | EDITABLE_STATUSES
-    proposals = (
-        db.query(CourseProposal)
-        .filter(CourseProposal.status.in_(assignment_statuses))
-        .order_by(CourseProposal.created_at.asc())
-        .all()
-    )
-    return [proposal_response(db, item.id) for item in proposals]
+# --------------------------------------------------
+# STUDENT PROPOSAL CREATION, SUBMISSION, LISTING & REVISION
+# --------------------------------------------------
 
 
 @router.post(
-    "",
+    "/api/course-proposals",
     response_model=CourseProposalResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def create_proposal(
-    payload: CourseProposalCreate,
+def create_course_proposal(
+    payload: CourseProposalCreateRequest,
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(require_role("student")),
 ):
-    require_student(user)
-
+    """Student creates a new course proposal draft."""
+    assigned_faculty = None
     if payload.faculty_id:
-        validate_faculty(db, payload.faculty_id)
+        assigned_faculty = _get_verified_faculty(db, payload.faculty_id)
+        if assigned_faculty.id == user.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot assign yourself as the faculty reviewer.",
+            )
 
     proposal = CourseProposal(
-        id=str(uuid.uuid4()),
         student_id=user.id,
-        faculty_id=payload.faculty_id,
-        title=payload.title,
-        description=payload.description,
-        subject=payload.subject,
-        objectives=payload.objectives,
-        planned_content=payload.planned_content,
-        content_format=payload.content_format,
+        faculty_id=assigned_faculty.id if assigned_faculty else None,
+        title=payload.title.strip(),
+        description=payload.description.strip(),
+        subject=payload.subject.strip(),
+        objectives=payload.objectives.strip(),
+        planned_content=payload.planned_content.strip(),
+        content_format=payload.content_format.strip().lower(),
         sample_asset_id=payload.sample_asset_id,
-        status="DRAFT",
+        status=ProposalStatus.DRAFT,
         current_version=1,
     )
-
     db.add(proposal)
     db.flush()
-    create_version(db, proposal)
+
+    _record_version_snapshot(db, proposal)
     db.commit()
+    db.refresh(proposal)
+    return proposal
 
-    return proposal_response(db, proposal.id)
 
-
-@router.get("/me", response_model=list[CourseProposalResponse])
-def my_proposals(
+@router.get("/api/course-proposals/me", response_model=List[CourseProposalResponse])
+def list_my_course_proposals(
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(require_role("student")),
 ):
-    require_student(user)
-
-    proposals = (
+    """List all course proposals submitted/drafted by the logged-in student."""
+    return (
         db.query(CourseProposal)
         .filter(CourseProposal.student_id == user.id)
         .order_by(CourseProposal.updated_at.desc())
         .all()
     )
 
-    return [proposal_response(db, item.id) for item in proposals]
 
-
-@router.post(
-    "/{proposal_id}/assign-reviewer",
-    response_model=CourseProposalResponse,
+@router.get(
+    "/api/course-proposals/reviews/pending", response_model=List[CourseProposalResponse]
 )
-def assign_reviewer(
-    proposal_id: str,
-    payload: ReviewerAssignmentRequest,
+def list_pending_proposal_reviews(
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    require_admin(user)
-
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-
-    faculty = validate_faculty(db, payload.faculty_id)
-    student = db.query(User).filter(User.id == proposal.student_id).first()
-
-    if not student:
-        raise HTTPException(404, "Proposal owner not found")
-
-    proposal.faculty_id = faculty.id
-    proposal.updated_at = now_utc()
-    db.commit()
-
-    try:
-        EmailNotificationService.send_faculty_proposal_review_notification(
-            faculty_email=faculty.email,
-            faculty_name=faculty.name,
-            student_name=student.name,
-            proposal_id=proposal.id,
-            proposal_title=proposal.title,
+    """Faculty views proposals awaiting their review; admin views all pending/under-review proposals."""
+    if user.role not in ("faculty", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Requires faculty or admin role.",
         )
-    except Exception:
-        logger.exception("Proposal reviewer notification failed: %s", proposal.id)
 
-    return proposal_response(db, proposal.id)
-
-
-@router.get("/{proposal_id}", response_model=CourseProposalResponse)
-def get_proposal(
-    proposal_id: str,
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-
-    require_proposal_access(proposal, user)
-    return proposal
-
-
-@router.patch("/{proposal_id}", response_model=CourseProposalResponse)
-def update_proposal(
-    proposal_id: str,
-    payload: CourseProposalUpdate,
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    require_student(user)
-
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-
-    if proposal.student_id != user.id:
-        raise HTTPException(403, "You do not own this proposal")
-
-    if proposal.status not in EDITABLE_STATUSES:
-        raise HTTPException(400, "This proposal cannot be edited in its current status")
-
-    changes = payload.model_dump(exclude_unset=True)
-
-    if "faculty_id" in changes and changes["faculty_id"]:
-        validate_faculty(db, changes["faculty_id"])
-
-    changed = False
-    for key, value in changes.items():
-        if getattr(proposal, key) != value:
-            setattr(proposal, key, value)
-            changed = True
-
-    if changed:
-        if proposal.status == "CHANGES_REQUESTED":
-            proposal.current_version += 1
-            create_version(db, proposal)
-
-        proposal.updated_at = now_utc()
-
-    db.commit()
-    return proposal_response(db, proposal.id)
-
-
-@router.post("/{proposal_id}/submit", response_model=CourseProposalResponse)
-def submit_proposal(
-    proposal_id: str,
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    require_student(user)
-
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-
-    if proposal.student_id != user.id:
-        raise HTTPException(403, "You do not own this proposal")
-
-    if proposal.status != "DRAFT":
-        raise HTTPException(400, "Only draft proposals can be submitted")
-
-    ensure_initial_version(db, proposal)
-
-    if not proposal.faculty_id:
-        raise HTTPException(400, "A faculty reviewer must be assigned before submission")
-
-    proposal.status = "UNDER_REVIEW"
-    proposal.submitted_at = now_utc()
-    proposal.reviewed_at = None
-    proposal.updated_at = now_utc()
-    db.commit()
-
-    try:
-        faculty = db.query(User).filter(User.id == proposal.faculty_id).first()
-        student = db.query(User).filter(User.id == proposal.student_id).first()
-        if faculty and student:
-            EmailNotificationService.send_faculty_proposal_review_notification(
-                faculty_email=faculty.email,
-                faculty_name=faculty.name,
-                student_name=student.name,
-                proposal_id=proposal.id,
-                proposal_title=proposal.title,
-            )
-    except Exception:
-        logger.exception("Proposal submission notification failed: %s", proposal.id)
-
-    return proposal_response(db, proposal.id)
-
-
-@router.post("/{proposal_id}/resubmit", response_model=CourseProposalResponse)
-def resubmit_proposal(
-    proposal_id: str,
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    require_student(user)
-
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-
-    if proposal.student_id != user.id:
-        raise HTTPException(403, "You do not own this proposal")
-
-    if proposal.status != "CHANGES_REQUESTED":
-        raise HTTPException(400, "Only proposals requiring changes can be resubmitted")
-
-    if not proposal.faculty_id:
-        raise HTTPException(400, "A faculty reviewer must be assigned before resubmission")
-
-    ensure_initial_version(db, proposal)
-    proposal.status = "UNDER_REVIEW"
-    proposal.submitted_at = now_utc()
-    proposal.reviewed_at = None
-    proposal.updated_at = now_utc()
-    db.commit()
-
-    try:
-        faculty = db.query(User).filter(User.id == proposal.faculty_id).first()
-        student = db.query(User).filter(User.id == proposal.student_id).first()
-        if faculty and student:
-            EmailNotificationService.send_faculty_proposal_review_notification(
-                faculty_email=faculty.email,
-                faculty_name=faculty.name,
-                student_name=student.name,
-                proposal_id=proposal.id,
-                proposal_title=proposal.title,
-            )
-    except Exception:
-        logger.exception("Proposal resubmission notification failed: %s", proposal.id)
-
-    return proposal_response(db, proposal.id)
-
-
-@router.post("/{proposal_id}/review", response_model=CourseProposalResponse)
-def review_proposal(
-    proposal_id: str,
-    payload: CourseProposalReviewRequest,
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    if user.role not in ("faculty", "admin"):
-        raise HTTPException(403, "Faculty or administrator access required")
-
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-
-    if user.role == "faculty" and proposal.faculty_id != user.id:
-        raise HTTPException(403, "This proposal is not assigned to you")
-
-    if proposal.status not in REVIEWABLE_STATUSES:
-        raise HTTPException(400, "This proposal is not awaiting review")
-
-    if payload.action == "reject" and not (
-        payload.rejection_reason or payload.comment
-    ):
-        raise HTTPException(422, "A rejection reason is required")
-
-    review = CourseProposalReview(
-        id=str(uuid.uuid4()),
-        proposal_id=proposal.id,
-        version_number=proposal.current_version,
-        reviewer_id=user.id,
-        action=payload.action,
-        comment=payload.comment,
-        rejection_reason=payload.rejection_reason,
+    query = db.query(CourseProposal).filter(
+        CourseProposal.status.in_([ProposalStatus.PENDING, ProposalStatus.UNDER_REVIEW])
     )
-    db.add(review)
+    if user.role == "faculty":
+        query = query.filter(
+            (CourseProposal.faculty_id == user.id)
+            | (CourseProposal.faculty_id.is_(None))
+        )
+    return query.order_by(CourseProposal.updated_at.desc()).all()
 
-    if payload.action == "approve":
-        proposal.status = "APPROVED"
-    elif payload.action == "reject":
-        proposal.status = "REJECTED"
-    else:
-        proposal.status = "CHANGES_REQUESTED"
 
-    proposal.latest_feedback = (
-        payload.rejection_reason or payload.comment
+@router.get(
+    "/api/course-proposals/admin/assignment-queue",
+    response_model=List[CourseProposalResponse],
+)
+def admin_assignment_queue(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("admin")),
+):
+    """List proposals needing assignment or review for administrators."""
+    assignment_statuses = (
+        ProposalStatus.DRAFT,
+        ProposalStatus.PENDING,
+        ProposalStatus.UNDER_REVIEW,
+        ProposalStatus.CHANGES_REQUESTED,
     )
-    proposal.reviewed_at = now_utc()
-    proposal.updated_at = now_utc()
+    return (
+        db.query(CourseProposal)
+        .options(
+            selectinload(CourseProposal.documents),
+            selectinload(CourseProposal.versions),
+            selectinload(CourseProposal.reviews),
+        )
+        .filter(CourseProposal.status.in_(assignment_statuses))
+        .order_by(CourseProposal.created_at.asc())
+        .all()
+    )
 
-    student = db.query(User).filter(User.id == proposal.student_id).first()
-    student_email = student.email if student else None
-    student_name = student.name if student else "Student"
-    proposal_title = proposal.title
-    feedback = proposal.latest_feedback or ""
 
-    db.commit()
-
-    if student_email:
-        try:
-            EmailNotificationService.send_student_proposal_decision_notification(
-                student_email=student_email,
-                student_name=student_name,
-                proposal_id=proposal.id,
-                proposal_title=proposal_title,
-                decision=payload.action,
-                feedback=feedback,
-            )
-        except Exception:
-            logger.exception(
-                "Could not send proposal decision notification: proposal_id=%s",
-                proposal.id,
-            )
-
-    return proposal_response(db, proposal.id)
-
-@router.get("/{proposal_id}/versions")
-def list_proposal_versions(
-    proposal_id: str,
+@router.get("/api/course-proposals/{id}", response_model=CourseProposalResponse)
+def get_course_proposal_detail(
+    id: str,
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-    require_proposal_access(proposal, user)
-    return proposal.versions
-
-
-@router.get("/{proposal_id}/reviews")
-def list_proposal_reviews(
-    proposal_id: str,
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-    require_proposal_access(proposal, user)
-    return proposal.reviews
-
-
-@router.get("/{proposal_id}/review", response_model=CourseProposalResponse)
-def faculty_proposal_detail(
-    proposal_id: str,
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    if user.role not in ("faculty", "admin"):
-        raise HTTPException(403, "Faculty or administrator access required")
-
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-
-    require_proposal_access(proposal, user)
+    """Retrieve proposal details, documents, versions, and full review history."""
+    proposal = _get_proposal_or_404(db, id)
+    _assert_proposal_viewer(proposal, user)
     return proposal
 
 
 @router.get(
-    "/{proposal_id}/creator-access",
-    response_model=CreatorStudioAccessResponse,
+    "/api/course-proposals/{id}/versions", response_model=List[ProposalVersionResponse]
 )
-def creator_access(
-    proposal_id: str,
+def list_course_proposal_versions(
+    id: str,
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
+    """View immutable version history for a course proposal."""
+    proposal = _get_proposal_or_404(db, id)
+    _assert_proposal_viewer(proposal, user)
+    return proposal.versions
 
-    require_proposal_access(proposal, user)
 
-    allowed = False
-    message = "Creator Studio access is locked."
+@router.get(
+    "/api/course-proposals/{id}/reviews", response_model=List[ProposalReviewResponse]
+)
+def list_course_proposal_reviews(
+    id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """View faculty review history and feedback for a course proposal."""
+    proposal = _get_proposal_or_404(db, id)
+    _assert_proposal_viewer(proposal, user)
+    return proposal.reviews
 
-    if proposal.status == "APPROVED" and proposal.linked_permission_id:
-        permission = (
-            db.query(UploadPermission)
-            .filter(UploadPermission.id == proposal.linked_permission_id)
-            .first()
+
+@router.patch("/api/course-proposals/{id}", response_model=CourseProposalResponse)
+def update_course_proposal(
+    id: str,
+    payload: CourseProposalUpdateRequest,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("student")),
+):
+    """Student updates an editable proposal (DRAFT, PENDING, or CHANGES_REQUESTED), preserving version history."""
+    proposal = _get_proposal_or_404(db, id)
+    if proposal.student_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this course proposal.",
         )
 
-        if (
-            permission
-            and permission.student_id == proposal.student_id
-            and permission.status == PermissionStatus.APPROVED
-            and permission.consent_declared
-            and (
-                not proposal.faculty_id
-                or permission.faculty_id == proposal.faculty_id
-            )
-        ):
-            allowed = user.id == proposal.student_id
-            message = (
-                "Creator Studio access is available."
-                if allowed
-                else "Only the proposal owner can access Creator Studio."
-            )
+    if proposal.status not in EDITABLE_PROPOSAL_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Proposal cannot be edited while in '{proposal.status.value}' state.",
+        )
 
-    return CreatorStudioAccessResponse(
-        proposal_id=proposal.id,
-        proposal_status=proposal.status,
-        can_access_creator_studio=allowed,
-        linked_permission_id=proposal.linked_permission_id,
-        unlocked_course_id=proposal.unlocked_course_id,
-        message=message,
-    )
+    updates = payload.model_dump(exclude_unset=True)
+    if "faculty_id" in updates and updates["faculty_id"] is not None:
+        faculty = _get_verified_faculty(db, updates["faculty_id"])
+        if faculty.id == user.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot assign yourself as the faculty reviewer.",
+            )
+        updates["faculty_id"] = faculty.id
+
+    changed = False
+    for field, value in updates.items():
+        clean_val = value.strip() if isinstance(value, str) else value
+        if field == "content_format" and isinstance(clean_val, str):
+            clean_val = clean_val.lower()
+        if getattr(proposal, field) != clean_val:
+            setattr(proposal, field, clean_val)
+            changed = True
+
+    if changed:
+        # Increment version only if the current version was already reviewed (e.g. first edit after CHANGES_REQUESTED)
+        has_review_for_current = (
+            db.query(CourseProposalReview)
+            .filter(
+                CourseProposalReview.proposal_id == proposal.id,
+                CourseProposalReview.version_number == proposal.current_version,
+            )
+            .first()
+            is not None
+        )
+        if (
+            proposal.status == ProposalStatus.CHANGES_REQUESTED
+            and has_review_for_current
+        ):
+            proposal.current_version += 1
+            _record_version_snapshot(db, proposal)
+        else:
+            # Update current unsubmitted version snapshot in place
+            current_snap = (
+                db.query(CourseProposalVersion)
+                .filter(
+                    CourseProposalVersion.proposal_id == proposal.id,
+                    CourseProposalVersion.version_number == proposal.current_version,
+                )
+                .first()
+            )
+            if current_snap:
+                current_snap.title = proposal.title
+                current_snap.description = proposal.description
+                current_snap.subject = proposal.subject
+                current_snap.objectives = proposal.objectives
+                current_snap.planned_content = proposal.planned_content
+                current_snap.content_format = proposal.content_format
+                current_snap.sample_asset_id = proposal.sample_asset_id
+        proposal.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(proposal)
+
+    return proposal
+
+
+def _submit_proposal_impl(
+    id: str,
+    db: Session,
+    user: CurrentUser,
+) -> CourseProposal:
+    proposal = _get_proposal_or_404(db, id)
+    if proposal.student_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not own this course proposal.",
+        )
+
+    if proposal.status not in EDITABLE_PROPOSAL_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot submit proposal in '{proposal.status.value}' state.",
+        )
+
+    if not proposal.faculty_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A verified faculty reviewer must be assigned before submitting a proposal for review.",
+        )
+
+    now = datetime.now(timezone.utc)
+    assigned_faculty = _get_verified_faculty(db, proposal.faculty_id)
+    proposal.status = ProposalStatus.UNDER_REVIEW
+    proposal.submitted_at = now
+    proposal.updated_at = now
+
+    db.commit()
+    db.refresh(proposal)
+
+    if assigned_faculty:
+        _notify_assigned_faculty(assigned_faculty, user, proposal)
+
+    return proposal
+
+
+@router.post("/api/course-proposals/{id}/submit", response_model=CourseProposalResponse)
+def submit_course_proposal(
+    id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("student")),
+):
+    """Submit a draft or revised proposal for faculty review (transitions to UNDER_REVIEW)."""
+    return _submit_proposal_impl(id=id, db=db, user=user)
 
 
 @router.post(
-    "/{proposal_id}/link-permission",
+    "/api/course-proposals/{id}/resubmit", response_model=CourseProposalResponse
+)
+def resubmit_course_proposal(
+    id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("student")),
+):
+    """Resubmit a revised proposal after CHANGES_REQUESTED."""
+    return _submit_proposal_impl(id=id, db=db, user=user)
+
+
+# --------------------------------------------------
+@router.post(
+    "/api/course-proposals/{id}/link-permission",
     response_model=CourseProposalResponse,
 )
 def link_approved_permission(
-    proposal_id: str,
+    id: str,
     payload: CourseProposalLinkPermissionRequest,
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
-
-
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
-
+    """Link an existing approved, consented upload permission to its proposal."""
+    proposal = _get_proposal_or_404(db, id)
     if user.role != "admin" and user.id != proposal.student_id:
-        raise HTTPException(403, "Only the proposal owner or an administrator can link a permission")
-
-    if proposal.status != "APPROVED":
-        raise HTTPException(409, "Only approved proposals can link a permission")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the proposal owner or an administrator can link a permission.",
+        )
+    if proposal.status != ProposalStatus.APPROVED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only approved proposals can link a permission.",
+        )
 
     permission = (
         db.query(UploadPermission)
         .filter(UploadPermission.id == payload.permission_id)
         .first()
     )
-
     if not permission:
-        raise HTTPException(404, "Upload permission not found")
-
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Upload permission not found."
+        )
     if permission.student_id != proposal.student_id:
-        raise HTTPException(403, "Permission belongs to another student")
-
-    if permission.status != PermissionStatus.APPROVED or not permission.consent_declared:
-        raise HTTPException(409, "An approved permission with declared consent is required")
-
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission belongs to another student.",
+        )
+    if (
+        permission.status != PermissionStatus.APPROVED
+        or not permission.consent_declared
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An approved permission with declared consent is required.",
+        )
     if proposal.faculty_id and permission.faculty_id != proposal.faculty_id:
-        raise HTTPException(409, "Permission faculty does not match the proposal reviewer")
-
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Permission faculty does not match the proposal reviewer.",
+        )
     if proposal.linked_permission_id and proposal.linked_permission_id != permission.id:
-        raise HTTPException(409, "A different permission is already linked")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A different permission is already linked.",
+        )
 
     already_linked = (
         db.query(CourseProposal)
@@ -659,98 +525,142 @@ def link_approved_permission(
         .first()
     )
     if already_linked:
-        raise HTTPException(409, "This permission is already linked to another proposal")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This permission is already linked to another proposal.",
+        )
 
     proposal.linked_permission_id = permission.id
-    proposal.updated_at = now_utc()
+    proposal.updated_at = datetime.now(timezone.utc)
     db.commit()
+    db.refresh(proposal)
+    return proposal
 
-    return proposal_response(db, proposal.id)
 
-
+# PROPOSAL DOCUMENT UPLOAD & AUTHORIZED RETRIEVAL
 # --------------------------------------------------
-# COURSE PROPOSAL DOCUMENTS
-# --------------------------------------------------
+
 
 @router.post(
-    "/{proposal_id}/documents",
+    "/api/course-proposals/{id}/documents",
+    response_model=List[ProposalDocumentResponse],
     status_code=status.HTTP_201_CREATED,
-    response_model=list[CourseProposalDocumentResponse],
 )
-async def upload_documents(
-    proposal_id: str,
-    files: list[UploadFile] = File(...),
+async def upload_course_proposal_documents(
+    id: str,
+    files: List[UploadFile] = File(...),
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(require_role("student")),
 ):
-    require_student(user)
-
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
+    """Upload validated PDF, PPT, PPTX, or DOCX documents for a proposal."""
+    proposal = _get_proposal_or_404(db, id)
     if proposal.student_id != user.id:
-        raise HTTPException(403, "You do not own this proposal")
-    if proposal.status not in EDITABLE_STATUSES:
-        raise HTTPException(400, "Documents cannot be uploaded in this proposal status")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Only the proposal owner can upload documents.",
+        )
+    if proposal.status not in EDITABLE_PROPOSAL_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Documents cannot be uploaded while proposal is '{proposal.status.value}'.",
+        )
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one file is required.",
+        )
 
     existing_count = (
         db.query(CourseProposalDocument)
         .filter(CourseProposalDocument.proposal_id == proposal.id)
         .count()
     )
-    if not files or existing_count + len(files) > MAX_FILES:
-        raise HTTPException(400, "A proposal can contain a maximum of 5 documents")
+    if existing_count + len(files) > MAX_FILES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Maximum of {MAX_FILES} documents allowed per proposal.",
+        )
 
-    saved_keys = []
-    records = []
+    safe_student = sanitize_key_segment(user.id, "student_id")
+    safe_proposal = sanitize_key_segment(proposal.id, "proposal_id")
+    saved_keys: List[str] = []
+    created_docs: List[CourseProposalDocument] = []
 
     try:
-        for uploaded in files:
-            filename = uploaded.filename or ""
+        for upload in files:
+            original_name = upload.filename or ""
             if (
-                not filename or len(filename) > 255
-                or "/" in filename or "\\" in filename or ".." in filename
-                or any(ord(char) < 32 or ord(char) == 127 for char in filename)
+                not original_name
+                or len(original_name) > 255
+                or "/" in original_name
+                or "\\\\" in original_name
+                or ".." in original_name
+                or any(ord(char) < 32 or ord(char) == 127 for char in original_name)
             ):
-                raise HTTPException(400, "Invalid filename")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid proposal document filename.",
+                )
 
-            extension = Path(filename).suffix.lower()
-            mime = uploaded.content_type or ""
-            if extension not in ALLOWED_FILES:
-                raise HTTPException(400, f"Unsupported file: {filename}")
-            if mime not in ALLOWED_FILES[extension]:
-                raise HTTPException(400, f"Invalid file type: {filename}")
+            raw_name = Path(original_name).name
+            ext = Path(raw_name).suffix.lower()
+            if ext not in ALLOWED_FILES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Unsupported file extension '{ext or '(none)'}'. Allowed: PDF, PPT, PPTX, DOCX.",
+                )
 
-            content = await uploaded.read(MAX_FILE_SIZE + 1)
+            mime = (upload.content_type or "").lower()
+            if mime not in ALLOWED_FILES[ext]:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid MIME type '{mime}' for '{ext}' document.",
+                )
+
+            content = await upload.read(MAX_FILE_SIZE + 1)
             if not content:
-                raise HTTPException(400, f"Empty file: {filename}")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Uploaded document cannot be empty.",
+                )
             if len(content) > MAX_FILE_SIZE:
-                raise HTTPException(413, f"File exceeds 30 MB: {filename}")
-            if not validate_file_signature(extension, content):
-                raise HTTPException(400, f"File signature is invalid: {filename}")
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail=f"File '{raw_name}' exceeds the maximum allowed size.",
+                )
+            if not validate_file_signature(ext, content):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"File '{raw_name}' failed content signature validation.",
+                )
 
-            document_id = str(uuid.uuid4())
-            storage_key = f"course-proposals/{proposal.id}/{document_id}{extension}"
-            StorageService.write_object(storage_key, content, MAX_FILE_SIZE)
+            doc_id = str(uuid.uuid4())
+            safe_name = sanitize_key_segment(raw_name, "file_name")
+            storage_key = (
+                f"proposals/{safe_student}/{safe_proposal}/{doc_id}_{safe_name}"
+            )
+            StorageService.write_object(
+                storage_key=storage_key, content=content, max_bytes=MAX_FILE_SIZE
+            )
             saved_keys.append(storage_key)
-
-            records.append(
+            created_docs.append(
                 CourseProposalDocument(
-                    id=document_id,
+                    id=doc_id,
                     proposal_id=proposal.id,
                     version_number=proposal.current_version,
                     uploader_id=user.id,
-                    file_name=Path(filename).name,
+                    file_name=raw_name,
                     mime_type=mime,
                     file_size_bytes=len(content),
                     storage_key=storage_key,
                 )
             )
 
-        db.add_all(records)
+        db.add_all(created_docs)
         db.commit()
-        return [CourseProposalDocumentResponse.model_validate(item) for item in records]
-
+        for document in created_docs:
+            db.refresh(document)
+        return created_docs
     except HTTPException:
         for key in saved_keys:
             try:
@@ -758,8 +668,11 @@ async def upload_documents(
                 if stored_path.exists():
                     stored_path.unlink()
             except Exception:
-                logger.exception("Failed to clean up proposal document: %s", key)
+                logger.exception(
+                    "Failed to clean up proposal document: %s", key
+                )
         raise
+
     except Exception:
         db.rollback()
         for key in saved_keys:
@@ -768,40 +681,39 @@ async def upload_documents(
                 if stored_path.exists():
                     stored_path.unlink()
             except Exception:
-                logger.exception("Failed to clean up proposal document: %s", key)
+                logger.exception(
+                    "Failed to clean up proposal document: %s", key
+                )
         raise
 
-@router.get(
-    "/{proposal_id}/documents",
-    response_model=list[CourseProposalDocumentResponse],
-)
-def list_documents(
-    proposal_id: str,
-    db: Session = Depends(get_db),
-    user=Depends(get_current_user),
-):
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
 
-    require_proposal_access(proposal, user)
+@router.get(
+    "/api/course-proposals/{id}/documents",
+    response_model=List[ProposalDocumentResponse],
+)
+def list_course_proposal_documents(
+    id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """List documents attached to a proposal for authorized student, faculty reviewer, or admin."""
+    proposal = _get_proposal_or_404(db, id)
+    _assert_proposal_viewer(proposal, user)
     return proposal.documents
 
 
-@router.get("/{proposal_id}/documents/{doc_id}/download")
-def download_document(
-    proposal_id: str,
+@router.get("/api/course-proposals/{id}/documents/{doc_id}/download")
+def download_course_proposal_document(
+    id: str,
     doc_id: str,
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    proposal = load_proposal(db, proposal_id)
-    if not proposal:
-        raise HTTPException(404, "Course proposal not found")
+    """Authorized reviewer, student owner, or admin downloads a proposal document."""
+    proposal = _get_proposal_or_404(db, id)
+    _assert_proposal_viewer(proposal, user)
 
-    require_proposal_access(proposal, user)
-
-    document = (
+    doc = (
         db.query(CourseProposalDocument)
         .filter(
             CourseProposalDocument.id == doc_id,
@@ -809,53 +721,259 @@ def download_document(
         )
         .first()
     )
-
-    if not document:
-        raise HTTPException(404, "Proposal document not found")
-
-    content = StorageService.read_object(document.storage_key)
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Proposal document not found."
+        )
+    content = StorageService.read_object(doc.storage_key)
 
     return Response(
         content=content,
-        media_type=document.mime_type,
+        media_type=doc.mime_type,
         headers={
-            "Content-Disposition": (
-                'attachment; filename="proposal"; '
-                f"filename*=UTF-8''{quote(document.file_name, safe='')}"
-            ),
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(doc.file_name)}",
             "X-Content-Type-Options": "nosniff",
         },
     )
 
 
+# --------------------------------------------------
+# FACULTY REVIEWER ASSIGNMENT & REVIEW WORKFLOW
+# --------------------------------------------------
 
-faculty_router = APIRouter(
-    prefix="/api/faculty",
-    tags=["Faculty Course Proposals"],
+
+@router.post(
+    "/api/course-proposals/{id}/assign-reviewer", response_model=CourseProposalResponse
 )
-
-
-@faculty_router.get(
-    "/course-proposals",
-    response_model=list[CourseProposalResponse],
-)
-def faculty_course_proposals(
+def assign_proposal_reviewer(
+    id: str,
+    payload: ProposalReviewerAssignRequest,
     db: Session = Depends(get_db),
-    user=Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    if user.role != "faculty":
-        raise HTTPException(403, "Faculty access required")
-
-    return (
-        db.query(CourseProposal)
-        .options(
-            selectinload(CourseProposal.documents),
-            selectinload(CourseProposal.versions),
-            selectinload(CourseProposal.reviews),
+    """Assign a verified faculty reviewer (by admin, faculty, or student while editable) and send email."""
+    proposal = _get_proposal_or_404(db, id)
+    if user.role not in ("admin", "faculty") and not (
+        user.role == "student"
+        and proposal.student_id == user.id
+        and proposal.status in EDITABLE_PROPOSAL_STATUSES
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Not authorized to assign a reviewer to this proposal.",
         )
-        .filter(CourseProposal.faculty_id == user.id)
-        .order_by(CourseProposal.updated_at.desc())
-        .all()
+
+    faculty = _get_verified_faculty(db, payload.faculty_id)
+    if faculty.id == proposal.student_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Student cannot be assigned as reviewer for their own proposal.",
+        )
+
+    proposal.faculty_id = faculty.id
+    if proposal.status in (ProposalStatus.PENDING, ProposalStatus.CHANGES_REQUESTED):
+        proposal.status = ProposalStatus.UNDER_REVIEW
+    proposal.updated_at = datetime.now(timezone.utc)
+
+    db.commit()
+    db.refresh(proposal)
+
+    _notify_assigned_faculty(faculty, user, proposal)
+    return proposal
+
+
+@router.get(
+    "/api/faculty/course-proposals", response_model=List[CourseProposalResponse]
+)
+def list_faculty_assigned_proposals(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Faculty views all proposals assigned to them; admin views all proposals."""
+    if user.role not in ("faculty", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Requires faculty or admin role.",
+        )
+
+    query = db.query(CourseProposal)
+    if user.role == "faculty":
+        query = query.filter(
+            (CourseProposal.faculty_id == user.id)
+            | (CourseProposal.faculty_id.is_(None))
+        )
+    return query.order_by(CourseProposal.updated_at.desc()).all()
+
+
+@router.get("/api/course-proposals/{id}/review", response_model=CourseProposalResponse)
+def get_proposal_for_faculty_review(
+    id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Faculty (assigned reviewer) or admin opens a proposal and supporting materials for review."""
+    if user.role not in ("faculty", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Requires faculty or admin role.",
+        )
+    proposal = _get_proposal_or_404(db, id)
+    if user.role == "faculty" and proposal.faculty_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You are not the assigned reviewer for this proposal.",
+        )
+    return proposal
+
+
+def _review_proposal_impl(
+    id: str,
+    payload: ProposalReviewDecisionRequest,
+    db: Session,
+    user: CurrentUser,
+) -> CourseProposal:
+    if user.role not in ("faculty", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Requires faculty or admin role.",
+        )
+
+    proposal = _get_proposal_or_404(db, id)
+    if user.role == "faculty" and proposal.faculty_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You are not the assigned reviewer for this proposal.",
+        )
+
+    if proposal.status not in (ProposalStatus.PENDING, ProposalStatus.UNDER_REVIEW):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot review proposal currently in '{proposal.status.value}' state.",
+        )
+
+    action = payload.resolved_action
+    comment = payload.resolved_comment
+    now = datetime.now(timezone.utc)
+
+    review = CourseProposalReview(
+        proposal_id=proposal.id,
+        version_number=proposal.current_version,
+        reviewer_id=user.id,
+        action=action,
+        comment=comment,
+        rejection_reason=payload.rejection_reason,
+    )
+    db.add(review)
+
+    feedback_parts = [
+        p.strip() for p in (payload.rejection_reason, comment) if p and p.strip()
+    ]
+    feedback_text = " | ".join(feedback_parts) if feedback_parts else ""
+    proposal.latest_feedback = feedback_text or None
+    proposal.reviewed_at = now
+
+    if action == ProposalReviewAction.APPROVE:
+        proposal.status = ProposalStatus.APPROVED
+
+    elif action == ProposalReviewAction.REQUEST_CHANGES:
+        proposal.status = ProposalStatus.CHANGES_REQUESTED
+    elif action == ProposalReviewAction.REJECT:
+        proposal.status = ProposalStatus.REJECTED
+
+    proposal.updated_at = now
+    db.commit()
+    db.refresh(proposal)
+
+    _notify_student_decision(
+        db=db, proposal=proposal, decision=action, feedback=feedback_text
+    )
+    return proposal
+
+
+@router.post("/api/course-proposals/{id}/review", response_model=CourseProposalResponse)
+def review_course_proposal_canonical(
+    id: str,
+    payload: ProposalReviewDecisionRequest,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Faculty (assigned reviewer) or admin approves, rejects, or requests changes on a proposal."""
+    return _review_proposal_impl(id=id, payload=payload, db=db, user=user)
+
+
+@router.post(
+    "/api/faculty/course-proposals/{id}/review", response_model=CourseProposalResponse
+)
+def review_course_proposal(
+    id: str,
+    payload: ProposalReviewDecisionRequest,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Faculty review alias for course proposals."""
+    return _review_proposal_impl(id=id, payload=payload, db=db, user=user)
+
+
+# --------------------------------------------------
+# COURSE-SPECIFIC CREATOR STUDIO PERMISSION CHECK
+# --------------------------------------------------
+
+
+@router.get(
+    "/api/course-proposals/{id}/creator-access",
+    response_model=CreatorStudioPermissionResponse,
+)
+def check_creator_studio_access(
+    id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("student")),
+):
+    """Verify whether the student has Creator Studio unlocked for this specific course proposal."""
+    proposal = _get_proposal_or_404(db, id)
+    if proposal.student_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: This course proposal does not belong to you.",
+        )
+
+    linked_perm = None
+    if proposal.linked_permission_id:
+        linked_perm = (
+            db.query(UploadPermission)
+            .filter(UploadPermission.id == proposal.linked_permission_id)
+            .first()
+        )
+
+    can_access = (
+        proposal.status == ProposalStatus.APPROVED
+        and linked_perm is not None
+        and linked_perm.student_id == proposal.student_id
+        and linked_perm.status == PermissionStatus.APPROVED
+        and linked_perm.consent_declared
+        and (not proposal.faculty_id or linked_perm.faculty_id == proposal.faculty_id)
+    )
+    if not can_access:
+        if proposal.status == ProposalStatus.APPROVED:
+            msg = "Creator Studio locked: Linked upload permission is missing, invalid, or no longer approved."
+        else:
+            msg = (
+                f"Creator Studio locked: Proposal status is '{proposal.status.value}'."
+            )
+    elif proposal.unlocked_course_id:
+        msg = "Creator Studio unlocked for the linked course."
+    else:
+        msg = "Creator Studio unlocked. You may create the approved course."
+
+    return CreatorStudioPermissionResponse(
+        proposal_id=proposal.id,
+        proposal_status=proposal.status,
+        can_access_creator_studio=can_access,
+        linked_permission_id=proposal.linked_permission_id,
+        unlocked_course_id=proposal.unlocked_course_id,
+        message=msg,
     )
 
 
+# Kept for compatibility with existing application imports. Faculty proposal
+# endpoints are registered on `router` above to avoid duplicate URL registrations.
+faculty_router = APIRouter(prefix="/api/faculty", tags=["Faculty Course Proposals"])

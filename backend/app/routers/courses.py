@@ -185,83 +185,72 @@ def create_course(
     1. An existing approved upload permission.
     2. An approved course proposal with a linked approved consent permission.
     """
+    from app.models.course_proposal import CourseProposal, ProposalStatus
 
-    proposal = None
-    permission = None
-
+    linked_proposal = None
     if payload.proposal_id:
-        proposal = (
+        linked_proposal = (
             db.query(CourseProposal)
             .filter(CourseProposal.id == payload.proposal_id)
             .with_for_update()
             .first()
         )
-
-        if not proposal:
+        if not linked_proposal:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Course proposal not found.",
             )
-
-        if proposal.student_id != user.id:
+        if linked_proposal.student_id != user.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not own this course proposal.",
+                detail="This course proposal does not belong to you.",
             )
-
-        if proposal.status != "APPROVED":
+        if linked_proposal.status != ProposalStatus.APPROVED or not linked_proposal.linked_permission_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only approved course proposals can be used to create a course.",
+                detail="Course proposal has not been approved for Creator Studio access.",
             )
-
-        if proposal.unlocked_course_id:
+        if linked_proposal.unlocked_course_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="A course has already been created from this proposal.",
+                detail="This approved course proposal is already linked to a course.",
             )
-
-        if not proposal.linked_permission_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="An approved, consent-declared upload permission must be linked before Creator Studio access.",
-            )
-
-        if payload.permission_id and payload.permission_id != proposal.linked_permission_id:
+        if payload.permission_id and payload.permission_id != linked_proposal.linked_permission_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The supplied permission does not match the proposal's linked permission.",
+                detail="permission_id does not match the permission linked to proposal_id.",
             )
-
-        permission = (
-            db.query(UploadPermission)
-            .filter(UploadPermission.id == proposal.linked_permission_id)
+        effective_permission_id = linked_proposal.linked_permission_id
+    else:
+        effective_permission_id = payload.permission_id
+        linked_proposal = (
+            db.query(CourseProposal)
+            .filter(CourseProposal.linked_permission_id == effective_permission_id)
+            .with_for_update()
             .first()
         )
-
-        if (
-            not permission
-            or permission.student_id != user.id
-            or permission.status != PermissionStatus.APPROVED
-            or not permission.consent_declared
-            or permission.faculty_id != proposal.faculty_id
-        ):
+        if linked_proposal and linked_proposal.unlocked_course_id is not None:
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="The linked upload permission is invalid or does not satisfy the proposal's consent requirements.",
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This approved course proposal is already linked to a course.",
             )
 
-    else:
-        if not payload.permission_id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Either an approved upload permission or an approved course proposal is required.",
-            )
+    permission = verify_approved_upload_permission(
+        db=db,
+        student_id=user.id,
+        permission_id=effective_permission_id,
+    )
 
-        permission = verify_approved_upload_permission(
-            db=db,
-            student_id=user.id,
-            permission_id=payload.permission_id,
+    if linked_proposal and (
+        not permission.consent_declared
+        or permission.faculty_id != linked_proposal.faculty_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "The linked upload permission must include declared consent "
+                "and match the proposal's faculty reviewer."
+            ),
         )
 
     course = Course(
@@ -288,8 +277,25 @@ def create_course(
         db.add(course)
         db.flush()
 
-        if proposal:
-            proposal.unlocked_course_id = course.id
+        if linked_proposal:
+            # Atomic compare-and-set prevents concurrent requests from unlocking two courses for one proposal.
+            updated_rows = (
+                db.query(CourseProposal)
+                .filter(
+                    CourseProposal.id == linked_proposal.id,
+                    CourseProposal.unlocked_course_id.is_(None),
+                )
+                .update(
+                    {CourseProposal.unlocked_course_id: course.id},
+                    synchronize_session=False,
+                )
+            )
+            if updated_rows == 0:
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This approved course proposal is already linked to a course.",
+                )
 
         db.commit()
         db.refresh(course)

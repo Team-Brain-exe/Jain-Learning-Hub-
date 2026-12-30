@@ -21,13 +21,15 @@ export const Route = createFileRoute("/register")({
   component: Register,
 });
 
-function Register() {
+export function Register() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [registeredNeedsLogin, setRegisteredNeedsLogin] = useState(false);
 
   const field =
     "mt-1.5 h-12 w-full rounded-2xl border border-border bg-card px-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -38,14 +40,20 @@ function Register() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setErrorMessage(null);
+    setRegisteredNeedsLogin(false);
 
     if (password !== confirmPassword) {
-      toast.error("Passwords do not match.");
+      const msg = "Passwords do not match.";
+      setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
 
     if (password.length < 12 || password.length > 128) {
-      toast.error("Password must contain 12 to 128 characters.");
+      const msg = "Password must contain 12 to 128 characters.";
+      setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
 
@@ -60,16 +68,27 @@ function Register() {
           password,
         }),
       });
+    } catch (error) {
+      const msg =
+        error instanceof ApiError
+          ? error.message
+          : "Unable to create account. Please try again.";
+      setErrorMessage(msg);
+      toast.error(msg);
+      setLoading(false);
+      return;
+    }
 
+    try {
       const user = await signIn(email.trim(), password);
       toast.success("Account created successfully!");
       navigate({ to: homeFor(user.role) });
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError
-          ? error.message
-          : "Unable to create account. Please try again.",
-      );
+    } catch {
+      const msg =
+        "Your account was created, but automatic sign-in failed. Please sign in manually.";
+      setRegisteredNeedsLogin(true);
+      setErrorMessage(msg);
+      toast.info(msg);
     } finally {
       setLoading(false);
     }
@@ -104,6 +123,21 @@ function Register() {
             Join the <span className="text-primary">hub.</span>
           </h1>
           <p className="mt-3 text-base text-muted-foreground">Register as a student to start learning.</p>
+
+          {errorMessage && (
+            <div role="alert" className="mt-5 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              <p>{errorMessage}</p>
+              {registeredNeedsLogin && (
+                <Link
+                  to="/login"
+                  search={{ review: undefined }}
+                  className="mt-1.5 inline-block font-semibold text-primary underline"
+                >
+                  Go to Sign In
+                </Link>
+              )}
+            </div>
+          )}
 
           <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
             <label className="block text-sm font-semibold text-navy">
