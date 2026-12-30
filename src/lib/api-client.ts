@@ -981,8 +981,11 @@ export async function uploadCourseVideo(
   });
 
   if (!uploadResponse.ok) {
+    // Storage answers 403 when the signed URL has expired or is rejected.
     throw new Error(
-      `Video upload failed (${uploadResponse.status}).`,
+      uploadResponse.status === 403
+        ? "The upload link expired or was rejected. Try again to get a new one."
+        : `Video upload failed (${uploadResponse.status}).`,
     );
   }
 

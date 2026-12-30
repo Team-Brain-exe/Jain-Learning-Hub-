@@ -195,7 +195,7 @@ export function Certificates() {
                       <div className="mt-4 flex flex-wrap items-center gap-2">
                         {quiz && !best?.passed && <Link to="/learn/$slug/quiz" params={{ slug: c.slug }} className={pillOutline}>Take assessment</Link>}
                         {cert?.status === "issued" ? (
-                          <Link to="/certificates/$certId" params={{ certId: cert.id }} className={pillNavy}><Award className="h-4 w-4 text-(--color-gold)" />View certificate</Link>
+                          <Link to="/certificates/$certId" params={{ certId: cert.id }} className={pillNavy}><Award className="h-4 w-4 text-(--color-gold)" />View demo certificate</Link>
                         ) : cert?.status === "requested" ? (
                           <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-(--h-yel-l) px-4 text-xs font-semibold text-[oklch(0.45_0.12_80)]"><Clock className="h-3.5 w-3.5" />Awaiting university authorisation</span>
                         ) : (
