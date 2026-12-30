@@ -1219,13 +1219,35 @@ export function uploadCourseProposalDocuments(id: string, files: File[]) {
   );
 }
 
+export function fetchPendingProposalReviews() {
+  return apiRequest<CourseProposalResponse[]>("/api/course-proposals/reviews/pending", {
+    method: "GET",
+  });
+}
+
+export function fetchProposalForReview(id: string) {
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(id)}/review`,
+    { method: "GET" },
+  );
+}
+
+export function submitProposalReviewDecision(
+  id: string,
+  payload: { decision: "approve" | "reject" | "request_changes"; feedback?: string },
+) {
+  return apiRequest<CourseProposalResponse>(
+    `/api/course-proposals/${encodeURIComponent(id)}/review`,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
 export function checkCreatorStudioProposalAccess(proposalId: string) {
   return apiRequest<CreatorStudioAccessResponse>(
     `/api/course-proposals/${encodeURIComponent(proposalId)}/creator-access`,
     { method: "GET" },
   );
 }
-
 export function getProposalDocumentDownloadUrl(proposalId: string, docId: string) {
   return `${API_BASE_URL}/api/course-proposals/${encodeURIComponent(proposalId)}/documents/${encodeURIComponent(docId)}/download`;
 }
