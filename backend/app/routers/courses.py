@@ -9,7 +9,8 @@ from sqlalchemy import func
 
 from app.database import get_db
 from app.models.user import User
-from app.models.upload_permission import VerifiedFaculty
+from app.models.upload_permission import VerifiedFaculty, UploadPermission, PermissionStatus
+from app.models.course_proposal import CourseProposal
 from app.models.course import (
     Course,
     Module,
@@ -180,8 +181,9 @@ def create_course(
     user: CurrentUser = Depends(require_role("student"))
 ):
     """
-    Student creator creates a course draft.
-    Approved creator permission (or approved course proposal) is required before drafting.
+    Create a course draft using either:
+    1. An existing approved upload permission.
+    2. An approved course proposal with a linked approved consent permission.
     """
     from app.models.course_proposal import CourseProposal, ProposalStatus
 
@@ -239,6 +241,18 @@ def create_course(
         permission_id=effective_permission_id,
     )
 
+    if linked_proposal and (
+        not permission.consent_declared
+        or permission.faculty_id != linked_proposal.faculty_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "The linked upload permission must include declared consent "
+                "and match the proposal's faculty reviewer."
+            ),
+        )
+
     course = Course(
         creator_id=user.id,
         permission_id=permission.id,
@@ -249,40 +263,46 @@ def create_course(
         level=payload.level,
         thumbnail_url=payload.thumbnail_url,
         status=CourseLifecycleStatus.DRAFT,
-        faculty_reviewer_id=permission.faculty_id
+        faculty_reviewer_id=permission.faculty_id,
     )
 
-    _attach_validated_modules(
-        db=db,
-        course=course,
-        modules_data=payload.modules,
-        user_id=user.id
-    )
-
-    db.add(course)
-    db.flush()
-    if linked_proposal:
-        # Atomic compare-and-set prevents concurrent requests from unlocking two courses for one proposal
-        updated_rows = (
-            db.query(CourseProposal)
-            .filter(
-                CourseProposal.id == linked_proposal.id,
-                CourseProposal.unlocked_course_id.is_(None),
-            )
-            .update(
-                {CourseProposal.unlocked_course_id: course.id},
-                synchronize_session=False,
-            )
+    try:
+        _attach_validated_modules(
+            db=db,
+            course=course,
+            modules_data=payload.modules,
+            user_id=user.id,
         )
-        if updated_rows == 0:
-            db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This approved course proposal is already linked to a course.",
-            )
 
-    db.commit()
-    db.refresh(course)
+        db.add(course)
+        db.flush()
+
+        if linked_proposal:
+            # Atomic compare-and-set prevents concurrent requests from unlocking two courses for one proposal.
+            updated_rows = (
+                db.query(CourseProposal)
+                .filter(
+                    CourseProposal.id == linked_proposal.id,
+                    CourseProposal.unlocked_course_id.is_(None),
+                )
+                .update(
+                    {CourseProposal.unlocked_course_id: course.id},
+                    synchronize_session=False,
+                )
+            )
+            if updated_rows == 0:
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This approved course proposal is already linked to a course.",
+                )
+
+        db.commit()
+        db.refresh(course)
+
+    except Exception:
+        db.rollback()
+        raise
 
     return course
 

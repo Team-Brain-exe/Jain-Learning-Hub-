@@ -13,6 +13,7 @@ import app.models.course
 import app.models.ai_review
 import app.models.learning
 import app.models.certificate
+import app.models.course_proposal
 
 
 @pytest.fixture(scope="session")

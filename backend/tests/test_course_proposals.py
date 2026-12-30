@@ -1,3 +1,173 @@
+def create_proposal(client, headers):
+    response = client.post(
+        "/api/course-proposals",
+        json={
+            "title": "Machine Learning Proposal",
+            "description": "A beginner machine learning course.",
+            "subject": "Artificial Intelligence",
+            "objectives": "Understand machine learning fundamentals.",
+            "planned_content": "Python, regression and classification.",
+            "content_format": "text",
+            "faculty_id": "fac_1",
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+def prepare_permission_link_case(
+    client,
+    db_session,
+    headers,
+    *,
+    permission_student_id="student_101",
+    permission_faculty_id="fac_1",
+    consent_declared=True,
+    permission_status=None,
+    proposal_status="APPROVED",
+):
+    from datetime import datetime, timezone
+
+    from app.models.course_proposal import CourseProposal
+    from app.models.upload_permission import UploadPermission, PermissionStatus
+
+    proposal = create_proposal(client, headers)
+
+    proposal_record = db_session.query(CourseProposal).filter(
+        CourseProposal.id == proposal["id"]
+    ).first()
+    proposal_record.status = proposal_status
+
+    permission = UploadPermission(
+        student_id=permission_student_id,
+        faculty_id=permission_faculty_id,
+        title="Machine Learning Course",
+        content_type="academic",
+        format="pdf",
+        description="Approved course content permission",
+        consent_declared=consent_declared,
+        consent_declared_at=(
+            datetime.now(timezone.utc) if consent_declared else None
+        ),
+        status=permission_status or PermissionStatus.APPROVED,
+    )
+
+    db_session.add(permission)
+    db_session.commit()
+
+    return proposal["id"], permission.id
+
+
+def test_student_can_link_approved_permission_to_approved_proposal(
+    client, auth_headers, db_session
+):
+    headers = auth_headers["student_101"]
+    proposal_id, permission_id = prepare_permission_link_case(
+        client, db_session, headers
+    )
+
+    response = client.post(
+        f"/api/course-proposals/{proposal_id}/link-permission",
+        json={"permission_id": permission_id},
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["linked_permission_id"] == permission_id
+
+
+def test_cannot_link_permission_before_proposal_approval(
+    client, auth_headers, db_session
+):
+    proposal_id, permission_id = prepare_permission_link_case(
+        client,
+        db_session,
+        auth_headers["student_101"],
+        proposal_status="PENDING",
+    )
+
+    response = client.post(
+        f"/api/course-proposals/{proposal_id}/link-permission",
+        json={"permission_id": permission_id},
+        headers=auth_headers["student_101"],
+    )
+
+    assert response.status_code == 409
+
+
+def test_cannot_link_another_students_permission(
+    client, auth_headers, db_session
+):
+    proposal_id, permission_id = prepare_permission_link_case(
+        client,
+        db_session,
+        auth_headers["student_101"],
+        permission_student_id="student_abc",
+    )
+
+    response = client.post(
+        f"/api/course-proposals/{proposal_id}/link-permission",
+        json={"permission_id": permission_id},
+        headers=auth_headers["student_101"],
+    )
+
+    assert response.status_code == 403
+
+
+def test_cannot_link_permission_without_declared_consent(
+    client, auth_headers, db_session
+):
+    proposal_id, permission_id = prepare_permission_link_case(
+        client,
+        db_session,
+        auth_headers["student_101"],
+        consent_declared=False,
+    )
+
+    response = client.post(
+        f"/api/course-proposals/{proposal_id}/link-permission",
+        json={"permission_id": permission_id},
+        headers=auth_headers["student_101"],
+    )
+
+    assert response.status_code == 409
+
+
+def test_cannot_link_permission_assigned_to_different_faculty(
+    client, auth_headers, db_session
+):
+    proposal_id, permission_id = prepare_permission_link_case(
+        client,
+        db_session,
+        auth_headers["student_101"],
+        permission_faculty_id="fac_2",
+    )
+
+    response = client.post(
+        f"/api/course-proposals/{proposal_id}/link-permission",
+        json={"permission_id": permission_id},
+        headers=auth_headers["student_101"],
+    )
+
+    assert response.status_code == 409
+
+
+def test_another_student_cannot_link_permission_to_proposal(
+    client, auth_headers, db_session
+):
+    proposal_id, permission_id = prepare_permission_link_case(
+        client,
+        db_session,
+        auth_headers["student_101"],
+    )
+
+    response = client.post(
+        f"/api/course-proposals/{proposal_id}/link-permission",
+        json={"permission_id": permission_id},
+        headers=auth_headers["student_abc"],
+    )
+
+    assert response.status_code == 403
 from io import BytesIO
 import zipfile
 from unittest.mock import patch
@@ -328,7 +498,49 @@ def test_revision_resubmission_version_history_and_creator_studio_lock(client, a
     assert app_res.status_code == 200
     app_data = app_res.json()
     assert app_data["status"] == "APPROVED"
-    assert app_data["linked_permission_id"] is not None
+    # Proposal approval does not automatically grant upload consent.
+    assert app_data["linked_permission_id"] is None
+
+    # Student explicitly declares consent through the permission workflow.
+    permission_res = client.post(
+        "/api/upload-permissions",
+        json={
+            "faculty_id": "fac_1",
+            "title": "Cloud Native Systems",
+            "content_type": "academic",
+            "format": "pdf",
+            "description": "Supporting course material",
+            "consent_declared": True,
+        },
+        headers=auth_headers["student_101"],
+    )
+    assert permission_res.status_code == 201, permission_res.text
+    permission_id = permission_res.json()["id"]
+
+    # Assigned faculty explicitly approves the upload permission.
+    permission_approval = client.post(
+        f"/api/faculty/upload-permissions/{permission_id}/decision",
+        json={
+            "decision": "APPROVED",
+            "remarks": "Student consent verified.",
+        },
+        headers=auth_headers["fac_1"],
+    )
+    assert permission_approval.status_code == 200, permission_approval.text
+
+    # Admin links the approved permission to the approved proposal.
+    link_res = client.post(
+        f"/api/course-proposals/{p_id}/link-permission",
+        json={"permission_id": permission_id},
+        headers=auth_headers["admin_user"],
+    )
+    assert link_res.status_code == 200, link_res.text
+
+    app_data = client.get(
+        f"/api/course-proposals/{p_id}",
+        headers=auth_headers["student_101"],
+    ).json()
+    assert app_data["linked_permission_id"] == permission_id
 
     reviews = client.get(f"/api/course-proposals/{p_id}/reviews", headers=auth_headers["student_101"]).json()
     assert len(reviews) == 2

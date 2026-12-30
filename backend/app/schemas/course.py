@@ -1,20 +1,56 @@
-from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
-from typing import Optional, List
+
 from datetime import datetime
+from typing import List, Optional
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
+
 from app.models.course import CourseLifecycleStatus, MediaType, UploadSessionStatus
 
-# Allowed media formats and max limits
+
+# ----------------- UPLOAD CONFIGURATION -----------------
+
 ALLOWED_MIME_TYPES = {
-    MediaType.VIDEO: ["video/mp4", "video/webm", "video/quicktime"],
-    MediaType.AUDIO: ["audio/mpeg", "audio/wav", "audio/aac"],
-    MediaType.PDF: ["application/pdf"],
-    MediaType.PPT: ["application/vnd.ms-powerpoint"],
-    MediaType.PPTX: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
-    MediaType.DOCX: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
-    MediaType.IMAGE: ["image/jpeg", "image/png", "image/webp"],
+    MediaType.VIDEO: [
+        "video/mp4",
+        "video/webm",
+        "video/quicktime",
+    ],
+    MediaType.AUDIO: [
+        "audio/mpeg",
+        "audio/wav",
+        "audio/aac",
+    ],
+    MediaType.PDF: [
+        "application/pdf",
+    ],
+    MediaType.PPT: [
+        "application/vnd.ms-powerpoint",
+    ],
+    MediaType.PPTX: [
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ],
+    MediaType.DOCX: [
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
+    MediaType.IMAGE: [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+    ],
 }
 
-# Max file size limit: 250MB for video, 50MB for presentations/documents, 10MB for images
+# Maximum file sizes:
+# Video: 250 MB
+# Audio/PDF/PPT/PPTX: 50 MB
+# DOCX: 30 MB
+# Images: 10 MB
+
 MAX_FILE_SIZE_BYTES = {
     MediaType.VIDEO: 250 * 1024 * 1024,
     MediaType.AUDIO: 50 * 1024 * 1024,
@@ -25,10 +61,18 @@ MAX_FILE_SIZE_BYTES = {
     MediaType.IMAGE: 10 * 1024 * 1024,
 }
 
+
 # ----------------- UPLOAD SCHEMAS -----------------
+
 class UploadInitRequest(BaseModel):
-    permission_id: str = Field(..., description="ID of the approved upload permission")
-    course_id: Optional[str] = Field(None, description="Optional course ID if asset belongs to an existing course draft")
+    permission_id: str = Field(
+        ...,
+        description="ID of the approved upload permission",
+    )
+    course_id: Optional[str] = Field(
+        None,
+        description="Optional course ID if asset belongs to an existing course draft",
+    )
     file_name: str = Field(..., min_length=1, max_length=255)
     file_type: MediaType
     mime_type: str
@@ -36,24 +80,37 @@ class UploadInitRequest(BaseModel):
 
     @field_validator("mime_type")
     @classmethod
-    def validate_mime(cls, v: str, info):
-        ft = info.data.get("file_type")
-        if ft and ft in ALLOWED_MIME_TYPES:
-            allowed = ALLOWED_MIME_TYPES[ft]
-            if v not in allowed:
-                raise ValueError(f"Invalid mime_type '{v}' for file_type '{ft.value}'. Allowed: {allowed}")
-        return v
+    def validate_mime(cls, value: str, info):
+        file_type = info.data.get("file_type")
+
+        if file_type and file_type in ALLOWED_MIME_TYPES:
+            allowed = ALLOWED_MIME_TYPES[file_type]
+
+            if value not in allowed:
+                raise ValueError(
+                    f"Invalid mime_type '{value}' for file_type "
+                    f"'{file_type.value}'. Allowed: {allowed}"
+                )
+
+        return value
 
     @field_validator("file_size_bytes")
     @classmethod
-    def validate_size(cls, v: int, info):
-        ft = info.data.get("file_type")
-        if ft and ft in MAX_FILE_SIZE_BYTES:
-            max_limit = MAX_FILE_SIZE_BYTES[ft]
-            if v > max_limit:
+    def validate_size(cls, value: int, info):
+        file_type = info.data.get("file_type")
+
+        if file_type and file_type in MAX_FILE_SIZE_BYTES:
+            max_limit = MAX_FILE_SIZE_BYTES[file_type]
+
+            if value > max_limit:
                 max_mb = max_limit / (1024 * 1024)
-                raise ValueError(f"File size exceeds maximum limit of {max_mb:.0f} MB for file_type '{ft.value}'")
-        return v
+                raise ValueError(
+                    f"File size exceeds maximum limit of {max_mb:.0f} MB "
+                    f"for file_type '{file_type.value}'"
+                )
+
+        return value
+
 
 class UploadInitResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -64,10 +121,15 @@ class UploadInitResponse(BaseModel):
     upload_status: UploadSessionStatus
     expires_in_seconds: int = 3600
 
+
 class UploadFinalizeRequest(BaseModel):
-    permission_id: str = Field(..., description="ID of approved permission matching this upload")
+    permission_id: str = Field(
+        ...,
+        description="ID of approved permission matching this upload",
+    )
     asset_id: str
     client_verified_checksum: Optional[str] = None
+
 
 class MediaAssetResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -86,13 +148,16 @@ class MediaAssetResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+
 # ----------------- COURSE SCHEMAS -----------------
+
 class LessonCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     content: Optional[str] = None
     duration_minutes: int = Field(10, ge=1)
     order_index: int = 0
     media_asset_id: Optional[str] = None
+
 
 class LessonResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -105,11 +170,13 @@ class LessonResponse(BaseModel):
     order_index: int
     media_asset_id: Optional[str]
 
+
 class ModuleCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
     order_index: int = 0
-    lessons: List[LessonCreate] = []
+    lessons: List[LessonCreate] = Field(default_factory=list)
+
 
 class ModuleResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -119,23 +186,52 @@ class ModuleResponse(BaseModel):
     title: str
     description: Optional[str]
     order_index: int
-    lessons: List[LessonResponse] = []
+    lessons: List[LessonResponse] = Field(default_factory=list)
+
 
 class CourseCreateRequest(BaseModel):
-    permission_id: Optional[str] = Field(None, description="ID of approved upload permission")
-    proposal_id: Optional[str] = Field(None, description="ID of approved course proposal")
+    permission_id: Optional[str] = Field(
+        None,
+        description="ID of approved upload permission",
+    )
+    proposal_id: Optional[str] = Field(
+        None,
+        description="ID of an approved course proposal",
+    )
+
     title: str = Field(..., min_length=3, max_length=255)
     description: Optional[str] = None
-    category: str = Field("academic", description="academic or non-academic")
-    level: str = Field("beginner", description="beginner, intermediate, advanced")
+    category: str = Field(
+        "academic",
+        description="academic or non-academic",
+    )
+    level: str = Field(
+        "beginner",
+        description="beginner, intermediate, advanced",
+    )
     thumbnail_url: Optional[str] = None
-    modules: List[ModuleCreate] = []
+    modules: List[ModuleCreate] = Field(default_factory=list)
+
+    @field_validator("permission_id", "proposal_id")
+    @classmethod
+    def validate_reference_ids(cls, value):
+        if value is not None:
+            value = value.strip()
+
+            if not value:
+                raise ValueError("Reference IDs cannot be blank.")
+
+        return value
 
     @model_validator(mode="after")
-    def require_permission_or_proposal(self):
+    def require_creation_reference(self):
         if not self.permission_id and not self.proposal_id:
-            raise ValueError("Either permission_id or proposal_id is required to create a course.")
+            raise ValueError(
+                "Either permission_id or proposal_id is required."
+            )
+
         return self
+
 
 class CourseUpdateRequest(BaseModel):
     title: Optional[str] = None
@@ -144,6 +240,7 @@ class CourseUpdateRequest(BaseModel):
     level: Optional[str] = None
     thumbnail_url: Optional[str] = None
     modules: Optional[List[ModuleCreate]] = None
+
 
 class CourseResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -162,7 +259,7 @@ class CourseResponse(BaseModel):
     review_remarks: Optional[str]
     created_at: datetime
     updated_at: datetime
-    modules: List[ModuleResponse] = []
+    modules: List[ModuleResponse] = Field(default_factory=list)
     has_versioned_lessons: bool = False
 
 

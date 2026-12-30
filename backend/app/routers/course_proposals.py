@@ -7,8 +7,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import Response
-from sqlalchemy.orm import Session
-
+from sqlalchemy.orm import Session, selectinload
 from app.core.auth_guards import CurrentUser, get_current_user, require_role
 from app.database import get_db
 from app.models.course_proposal import (
@@ -19,13 +18,23 @@ from app.models.course_proposal import (
     ProposalReviewAction,
     ProposalStatus,
 )
-from app.models.upload_permission import PermissionStatus, UploadPermission, VerifiedFaculty
+from app.models.upload_permission import (
+    PermissionStatus,
+    UploadPermission,
+    VerifiedFaculty,
+)
 from app.models.user import User
-from app.routers.proposal_documents import ALLOWED_FILES, MAX_FILE_SIZE, MAX_FILES, validate_file_signature
+from app.routers.proposal_documents import (
+    ALLOWED_FILES,
+    MAX_FILE_SIZE,
+    MAX_FILES,
+    validate_file_signature,
+)
 from app.schemas.course_proposal import (
     CourseProposalCreateRequest,
     CourseProposalResponse,
     CourseProposalUpdateRequest,
+    CourseProposalLinkPermissionRequest,
     CreatorStudioPermissionResponse,
     ProposalDocumentResponse,
     ProposalReviewDecisionRequest,
@@ -56,7 +65,10 @@ def _get_verified_faculty(db: Session, faculty_id: str) -> VerifiedFaculty:
         )
         .first()
     )
-    if not faculty:
+    faculty_user = (
+        db.query(User).filter(User.id == faculty_id, User.role == "faculty").first()
+    )
+    if not faculty or not faculty_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or unverified faculty reviewer selected.",
@@ -85,7 +97,9 @@ def _assert_proposal_viewer(proposal: CourseProposal, user: CurrentUser) -> None
     )
 
 
-def _record_version_snapshot(db: Session, proposal: CourseProposal) -> CourseProposalVersion:
+def _record_version_snapshot(
+    db: Session, proposal: CourseProposal
+) -> CourseProposalVersion:
     snap = CourseProposalVersion(
         proposal_id=proposal.id,
         version_number=proposal.current_version,
@@ -101,7 +115,9 @@ def _record_version_snapshot(db: Session, proposal: CourseProposal) -> CoursePro
     return snap
 
 
-def _notify_assigned_faculty(faculty: VerifiedFaculty, user: CurrentUser, proposal: CourseProposal) -> None:
+def _notify_assigned_faculty(
+    faculty: VerifiedFaculty, user: CurrentUser, proposal: CourseProposal
+) -> None:
     try:
         EmailNotificationService.send_faculty_proposal_review_notification(
             faculty_email=faculty.email,
@@ -113,7 +129,11 @@ def _notify_assigned_faculty(faculty: VerifiedFaculty, user: CurrentUser, propos
             version_number=proposal.current_version,
         )
     except Exception as exc:
-        logger.warning("Faculty proposal notification failed for %s: %s", proposal.id, type(exc).__name__)
+        logger.warning(
+            "Faculty proposal notification failed for %s: %s",
+            proposal.id,
+            type(exc).__name__,
+        )
 
 
 def _notify_student_decision(
@@ -135,7 +155,11 @@ def _notify_student_decision(
             feedback=feedback,
         )
     except Exception as exc:
-        logger.warning("Student proposal decision email failed for %s: %s", proposal.id, type(exc).__name__)
+        logger.warning(
+            "Student proposal decision email failed for %s: %s",
+            proposal.id,
+            type(exc).__name__,
+        )
 
 
 # --------------------------------------------------
@@ -199,7 +223,9 @@ def list_my_course_proposals(
     )
 
 
-@router.get("/api/course-proposals/reviews/pending", response_model=List[CourseProposalResponse])
+@router.get(
+    "/api/course-proposals/reviews/pending", response_model=List[CourseProposalResponse]
+)
 def list_pending_proposal_reviews(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
@@ -216,9 +242,38 @@ def list_pending_proposal_reviews(
     )
     if user.role == "faculty":
         query = query.filter(
-            (CourseProposal.faculty_id == user.id) | (CourseProposal.faculty_id.is_(None))
+            (CourseProposal.faculty_id == user.id)
+            | (CourseProposal.faculty_id.is_(None))
         )
     return query.order_by(CourseProposal.updated_at.desc()).all()
+
+
+@router.get(
+    "/api/course-proposals/admin/assignment-queue",
+    response_model=List[CourseProposalResponse],
+)
+def admin_assignment_queue(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role("admin")),
+):
+    """List proposals needing assignment or review for administrators."""
+    assignment_statuses = (
+        ProposalStatus.DRAFT,
+        ProposalStatus.PENDING,
+        ProposalStatus.UNDER_REVIEW,
+        ProposalStatus.CHANGES_REQUESTED,
+    )
+    return (
+        db.query(CourseProposal)
+        .options(
+            selectinload(CourseProposal.documents),
+            selectinload(CourseProposal.versions),
+            selectinload(CourseProposal.reviews),
+        )
+        .filter(CourseProposal.status.in_(assignment_statuses))
+        .order_by(CourseProposal.created_at.asc())
+        .all()
+    )
 
 
 @router.get("/api/course-proposals/{id}", response_model=CourseProposalResponse)
@@ -233,7 +288,9 @@ def get_course_proposal_detail(
     return proposal
 
 
-@router.get("/api/course-proposals/{id}/versions", response_model=List[ProposalVersionResponse])
+@router.get(
+    "/api/course-proposals/{id}/versions", response_model=List[ProposalVersionResponse]
+)
 def list_course_proposal_versions(
     id: str,
     db: Session = Depends(get_db),
@@ -245,7 +302,9 @@ def list_course_proposal_versions(
     return proposal.versions
 
 
-@router.get("/api/course-proposals/{id}/reviews", response_model=List[ProposalReviewResponse])
+@router.get(
+    "/api/course-proposals/{id}/reviews", response_model=List[ProposalReviewResponse]
+)
 def list_course_proposal_reviews(
     id: str,
     db: Session = Depends(get_db),
@@ -308,7 +367,10 @@ def update_course_proposal(
             .first()
             is not None
         )
-        if proposal.status == ProposalStatus.CHANGES_REQUESTED and has_review_for_current:
+        if (
+            proposal.status == ProposalStatus.CHANGES_REQUESTED
+            and has_review_for_current
+        ):
             proposal.current_version += 1
             _record_version_snapshot(db, proposal)
         else:
@@ -385,7 +447,9 @@ def submit_course_proposal(
     return _submit_proposal_impl(id=id, db=db, user=user)
 
 
-@router.post("/api/course-proposals/{id}/resubmit", response_model=CourseProposalResponse)
+@router.post(
+    "/api/course-proposals/{id}/resubmit", response_model=CourseProposalResponse
+)
 def resubmit_course_proposal(
     id: str,
     db: Session = Depends(get_db),
@@ -396,6 +460,83 @@ def resubmit_course_proposal(
 
 
 # --------------------------------------------------
+@router.post(
+    "/api/course-proposals/{id}/link-permission",
+    response_model=CourseProposalResponse,
+)
+def link_approved_permission(
+    id: str,
+    payload: CourseProposalLinkPermissionRequest,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Link an existing approved, consented upload permission to its proposal."""
+    proposal = _get_proposal_or_404(db, id)
+    if user.role != "admin" and user.id != proposal.student_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the proposal owner or an administrator can link a permission.",
+        )
+    if proposal.status != ProposalStatus.APPROVED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only approved proposals can link a permission.",
+        )
+
+    permission = (
+        db.query(UploadPermission)
+        .filter(UploadPermission.id == payload.permission_id)
+        .first()
+    )
+    if not permission:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Upload permission not found."
+        )
+    if permission.student_id != proposal.student_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission belongs to another student.",
+        )
+    if (
+        permission.status != PermissionStatus.APPROVED
+        or not permission.consent_declared
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An approved permission with declared consent is required.",
+        )
+    if proposal.faculty_id and permission.faculty_id != proposal.faculty_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Permission faculty does not match the proposal reviewer.",
+        )
+    if proposal.linked_permission_id and proposal.linked_permission_id != permission.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A different permission is already linked.",
+        )
+
+    already_linked = (
+        db.query(CourseProposal)
+        .filter(
+            CourseProposal.linked_permission_id == permission.id,
+            CourseProposal.id != proposal.id,
+        )
+        .first()
+    )
+    if already_linked:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This permission is already linked to another proposal.",
+        )
+
+    proposal.linked_permission_id = permission.id
+    proposal.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(proposal)
+    return proposal
+
+
 # PROPOSAL DOCUMENT UPLOAD & AUTHORIZED RETRIEVAL
 # --------------------------------------------------
 
@@ -411,22 +552,23 @@ async def upload_course_proposal_documents(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role("student")),
 ):
-    """Upload PDF, PPT, PPTX, or DOCX documents for a course proposal."""
+    """Upload validated PDF, PPT, PPTX, or DOCX documents for a proposal."""
     proposal = _get_proposal_or_404(db, id)
     if proposal.student_id != user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: Only the proposal owner can upload documents.",
         )
-
     if proposal.status not in EDITABLE_PROPOSAL_STATUSES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Documents cannot be uploaded while proposal is '{proposal.status.value}'.",
         )
-
     if not files:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one file is required.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one file is required.",
+        )
 
     existing_count = (
         db.query(CourseProposalDocument)
@@ -441,64 +583,114 @@ async def upload_course_proposal_documents(
 
     safe_student = sanitize_key_segment(user.id, "student_id")
     safe_proposal = sanitize_key_segment(proposal.id, "proposal_id")
+    saved_keys: List[str] = []
     created_docs: List[CourseProposalDocument] = []
 
-    for upload in files:
-        raw_name = Path(upload.filename or "").name
-        ext = Path(raw_name).suffix.lower()
-        if ext not in ALLOWED_FILES:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unsupported file extension '{ext or '(none)'}'. Allowed: PDF, PPT, PPTX, DOCX.",
+    try:
+        for upload in files:
+            original_name = upload.filename or ""
+            if (
+                not original_name
+                or len(original_name) > 255
+                or "/" in original_name
+                or "\\\\" in original_name
+                or ".." in original_name
+                or any(ord(char) < 32 or ord(char) == 127 for char in original_name)
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid proposal document filename.",
+                )
+
+            raw_name = Path(original_name).name
+            ext = Path(raw_name).suffix.lower()
+            if ext not in ALLOWED_FILES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Unsupported file extension '{ext or '(none)'}'. Allowed: PDF, PPT, PPTX, DOCX.",
+                )
+
+            mime = (upload.content_type or "").lower()
+            if mime not in ALLOWED_FILES[ext]:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid MIME type '{mime}' for '{ext}' document.",
+                )
+
+            content = await upload.read(MAX_FILE_SIZE + 1)
+            if not content:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Uploaded document cannot be empty.",
+                )
+            if len(content) > MAX_FILE_SIZE:
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail=f"File '{raw_name}' exceeds the maximum allowed size.",
+                )
+            if not validate_file_signature(ext, content):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"File '{raw_name}' failed content signature validation.",
+                )
+
+            doc_id = str(uuid.uuid4())
+            safe_name = sanitize_key_segment(raw_name, "file_name")
+            storage_key = (
+                f"proposals/{safe_student}/{safe_proposal}/{doc_id}_{safe_name}"
+            )
+            StorageService.write_object(
+                storage_key=storage_key, content=content, max_bytes=MAX_FILE_SIZE
+            )
+            saved_keys.append(storage_key)
+            created_docs.append(
+                CourseProposalDocument(
+                    id=doc_id,
+                    proposal_id=proposal.id,
+                    version_number=proposal.current_version,
+                    uploader_id=user.id,
+                    file_name=raw_name,
+                    mime_type=mime,
+                    file_size_bytes=len(content),
+                    storage_key=storage_key,
+                )
             )
 
-        mime = (upload.content_type or "").lower()
-        if mime not in ALLOWED_FILES[ext]:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid MIME type '{mime}' for '{ext}' document.",
-            )
+        db.add_all(created_docs)
+        db.commit()
+        for document in created_docs:
+            db.refresh(document)
+        return created_docs
+    except HTTPException:
+        for key in saved_keys:
+            try:
+                stored_path = StorageService.resolve_local_path(key)
+                if stored_path.exists():
+                    stored_path.unlink()
+            except Exception:
+                logger.exception(
+                    "Failed to clean up proposal document: %s", key
+                )
+        raise
 
-        content = await upload.read()
-        if not content:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded document cannot be empty.")
-        if len(content) > MAX_FILE_SIZE:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=f"File '{raw_name}' exceeds maximum size of 30 MB.",
-            )
-
-        if not validate_file_signature(ext, content):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"File '{raw_name}' failed content signature validation for '{ext}'.",
-            )
-
-        doc_id = str(uuid.uuid4())
-        safe_name = sanitize_key_segment(raw_name, "file_name")
-        storage_key = f"proposals/{safe_student}/{safe_proposal}/{doc_id}_{safe_name}"
-        StorageService.write_object(storage_key=storage_key, content=content, max_bytes=MAX_FILE_SIZE)
-
-        doc = CourseProposalDocument(
-            id=doc_id,
-            proposal_id=proposal.id,
-            version_number=proposal.current_version,
-            uploader_id=user.id,
-            file_name=raw_name,
-            mime_type=mime,
-            file_size_bytes=len(content),
-            storage_key=storage_key,
-        )
-        db.add(doc)
-        created_docs.append(doc)
-
-    db.commit()
-    for doc in created_docs:
-        db.refresh(doc)
-    return created_docs
+    except Exception:
+        db.rollback()
+        for key in saved_keys:
+            try:
+                stored_path = StorageService.resolve_local_path(key)
+                if stored_path.exists():
+                    stored_path.unlink()
+            except Exception:
+                logger.exception(
+                    "Failed to clean up proposal document: %s", key
+                )
+        raise
 
 
-@router.get("/api/course-proposals/{id}/documents", response_model=List[ProposalDocumentResponse])
+@router.get(
+    "/api/course-proposals/{id}/documents",
+    response_model=List[ProposalDocumentResponse],
+)
 def list_course_proposal_documents(
     id: str,
     db: Session = Depends(get_db),
@@ -530,14 +722,17 @@ def download_course_proposal_document(
         .first()
     )
     if not doc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Proposal document not found.")
-
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Proposal document not found."
+        )
     content = StorageService.read_object(doc.storage_key)
+
     return Response(
         content=content,
         media_type=doc.mime_type,
         headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(doc.file_name)}"
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(doc.file_name)}",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -547,7 +742,9 @@ def download_course_proposal_document(
 # --------------------------------------------------
 
 
-@router.post("/api/course-proposals/{id}/assign-reviewer", response_model=CourseProposalResponse)
+@router.post(
+    "/api/course-proposals/{id}/assign-reviewer", response_model=CourseProposalResponse
+)
 def assign_proposal_reviewer(
     id: str,
     payload: ProposalReviewerAssignRequest,
@@ -557,7 +754,9 @@ def assign_proposal_reviewer(
     """Assign a verified faculty reviewer (by admin, faculty, or student while editable) and send email."""
     proposal = _get_proposal_or_404(db, id)
     if user.role not in ("admin", "faculty") and not (
-        user.role == "student" and proposal.student_id == user.id and proposal.status in EDITABLE_PROPOSAL_STATUSES
+        user.role == "student"
+        and proposal.student_id == user.id
+        and proposal.status in EDITABLE_PROPOSAL_STATUSES
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -583,7 +782,9 @@ def assign_proposal_reviewer(
     return proposal
 
 
-@router.get("/api/faculty/course-proposals", response_model=List[CourseProposalResponse])
+@router.get(
+    "/api/faculty/course-proposals", response_model=List[CourseProposalResponse]
+)
 def list_faculty_assigned_proposals(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
@@ -598,7 +799,8 @@ def list_faculty_assigned_proposals(
     query = db.query(CourseProposal)
     if user.role == "faculty":
         query = query.filter(
-            (CourseProposal.faculty_id == user.id) | (CourseProposal.faculty_id.is_(None))
+            (CourseProposal.faculty_id == user.id)
+            | (CourseProposal.faculty_id.is_(None))
         )
     return query.order_by(CourseProposal.updated_at.desc()).all()
 
@@ -663,40 +865,15 @@ def _review_proposal_impl(
     )
     db.add(review)
 
-    feedback_parts = [p.strip() for p in (payload.rejection_reason, comment) if p and p.strip()]
+    feedback_parts = [
+        p.strip() for p in (payload.rejection_reason, comment) if p and p.strip()
+    ]
     feedback_text = " | ".join(feedback_parts) if feedback_parts else ""
     proposal.latest_feedback = feedback_text or None
     proposal.reviewed_at = now
 
     if action == ProposalReviewAction.APPROVE:
         proposal.status = ProposalStatus.APPROVED
-        if not proposal.linked_permission_id:
-            perm = UploadPermission(
-                student_id=proposal.student_id,
-                faculty_id=proposal.faculty_id or user.id,
-                title=proposal.title,
-                content_type=proposal.subject,
-                format=proposal.content_format or "mixed",
-                description=proposal.description,
-                consent_declared=True,
-                consent_declared_at=now,
-                status=PermissionStatus.APPROVED,
-                remarks=comment or "Approved via Course Proposal review.",
-                decision_timestamp=now,
-            )
-            db.add(perm)
-            db.flush()
-            proposal.linked_permission_id = perm.id
-        else:
-            existing_perm = (
-                db.query(UploadPermission)
-                .filter(UploadPermission.id == proposal.linked_permission_id)
-                .first()
-            )
-            if existing_perm:
-                existing_perm.status = PermissionStatus.APPROVED
-                existing_perm.remarks = comment or existing_perm.remarks
-                existing_perm.decision_timestamp = now
 
     elif action == ProposalReviewAction.REQUEST_CHANGES:
         proposal.status = ProposalStatus.CHANGES_REQUESTED
@@ -707,7 +884,9 @@ def _review_proposal_impl(
     db.commit()
     db.refresh(proposal)
 
-    _notify_student_decision(db=db, proposal=proposal, decision=action, feedback=feedback_text)
+    _notify_student_decision(
+        db=db, proposal=proposal, decision=action, feedback=feedback_text
+    )
     return proposal
 
 
@@ -722,7 +901,9 @@ def review_course_proposal_canonical(
     return _review_proposal_impl(id=id, payload=payload, db=db, user=user)
 
 
-@router.post("/api/faculty/course-proposals/{id}/review", response_model=CourseProposalResponse)
+@router.post(
+    "/api/faculty/course-proposals/{id}/review", response_model=CourseProposalResponse
+)
 def review_course_proposal(
     id: str,
     payload: ProposalReviewDecisionRequest,
@@ -738,7 +919,10 @@ def review_course_proposal(
 # --------------------------------------------------
 
 
-@router.get("/api/course-proposals/{id}/creator-access", response_model=CreatorStudioPermissionResponse)
+@router.get(
+    "/api/course-proposals/{id}/creator-access",
+    response_model=CreatorStudioPermissionResponse,
+)
 def check_creator_studio_access(
     id: str,
     db: Session = Depends(get_db),
@@ -763,15 +947,18 @@ def check_creator_studio_access(
     can_access = (
         proposal.status == ProposalStatus.APPROVED
         and linked_perm is not None
+        and linked_perm.student_id == proposal.student_id
         and linked_perm.status == PermissionStatus.APPROVED
+        and linked_perm.consent_declared
+        and (not proposal.faculty_id or linked_perm.faculty_id == proposal.faculty_id)
     )
     if not can_access:
-        if proposal.status == ProposalStatus.APPROVED and (
-            linked_perm is None or linked_perm.status != PermissionStatus.APPROVED
-        ):
-            msg = "Creator Studio locked: Linked upload permission is no longer approved."
+        if proposal.status == ProposalStatus.APPROVED:
+            msg = "Creator Studio locked: Linked upload permission is missing, invalid, or no longer approved."
         else:
-            msg = f"Creator Studio locked: Proposal status is '{proposal.status.value}'."
+            msg = (
+                f"Creator Studio locked: Proposal status is '{proposal.status.value}'."
+            )
     elif proposal.unlocked_course_id:
         msg = "Creator Studio unlocked for the linked course."
     else:
@@ -785,3 +972,8 @@ def check_creator_studio_access(
         unlocked_course_id=proposal.unlocked_course_id,
         message=msg,
     )
+
+
+# Kept for compatibility with existing application imports. Faculty proposal
+# endpoints are registered on `router` above to avoid duplicate URL registrations.
+faculty_router = APIRouter(prefix="/api/faculty", tags=["Faculty Course Proposals"])

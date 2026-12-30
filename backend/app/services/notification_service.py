@@ -6,12 +6,12 @@ import ssl
 from email.message import EmailMessage
 from typing import Any, Dict, List, Tuple
 from datetime import datetime, timezone
-
-from sqlalchemy.orm import Session
-from app.models.user import User
-from app.models.reviewer_notification import ReviewerNotification
 from urllib.parse import quote
 
+from sqlalchemy.orm import Session
+
+from app.models.user import User
+from app.models.reviewer_notification import ReviewerNotification
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -233,12 +233,12 @@ class EmailNotificationService:
         student_name: str,
         proposal_id: str,
         proposal_title: str,
-        subject: str,
+        student_message: str = "",
+        subject: str = "",
         version_number: int = 1,
     ) -> Dict[str, Any]:
-        raw_frontend_url = os.getenv("FRONTEND_BASE_URL")
         frontend_url = (
-            raw_frontend_url if raw_frontend_url is not None else "http://localhost:8080"
+            os.getenv("FRONTEND_BASE_URL") or "http://localhost:8080"
         ).strip().rstrip("/")
 
         review_url = (
@@ -246,17 +246,23 @@ class EmailNotificationService:
             f"{quote(str(proposal_id), safe='')}"
         )
 
-        safe_title = " ".join(proposal_title.split())
+        safe_title = " ".join((proposal_title or "").split())
+        safe_subject = " ".join((subject or "").split())
+        safe_student_message = (student_message or "").strip()
+
         body_text = (
             f"Dear {faculty_name},\n\n"
-            f"A student has submitted a course proposal (version {version_number}) "
-            f"for your review on JAIN Learning Hub.\n\n"
+            f"A student has submitted a course proposal "
+            f"(version {version_number}) for your review "
+            f"on JAIN Learning Hub.\n\n"
             f"Student: {student_name}\n"
             f"Title: {safe_title}\n"
-            f"Subject: {subject}\n\n"
+            f"Subject: {safe_subject or 'Not provided'}\n"
+            f"Student message: "
+            f"{safe_student_message or 'No additional message'}\n\n"
             f"Review the proposal:\n{review_url}\n\n"
-            f"Please sign in with your authorized faculty account to approve, "
-            f"request changes, or reject this proposal.\n\n"
+            f"Please sign in with your authorized faculty account "
+            f"to approve, request changes, or reject this proposal.\n\n"
             f"JAIN Learning Hub"
         )
 
@@ -282,26 +288,50 @@ class EmailNotificationService:
         decision: str,
         feedback: str = "",
     ) -> Dict[str, Any]:
-        raw_frontend_url = os.getenv("FRONTEND_BASE_URL")
         frontend_url = (
-            raw_frontend_url if raw_frontend_url is not None else "http://localhost:8080"
+            os.getenv("FRONTEND_BASE_URL") or "http://localhost:8080"
         ).strip().rstrip("/")
 
         proposal_url = f"{frontend_url}/proposals"
-        safe_title = " ".join(proposal_title.split())
-        decision_clean = decision.lower().strip()
+        safe_title = " ".join((proposal_title or "").split())
+        decision_clean = (decision or "").lower().strip()
+        safe_feedback = (feedback or "").strip()
 
         if decision_clean == "approve":
-            subject = f"JAIN Learning Hub - Course Proposal Approved: {safe_title}"
-            status_line = "Your course proposal has been APPROVED. Creator Studio access is now unlocked for this course."
+            email_subject = (
+                f"JAIN Learning Hub - Course Proposal Approved: {safe_title}"
+            )
+            status_line = (
+                "Your course proposal has been APPROVED. "
+                "Creator Studio access is now unlocked for this course."
+            )
         elif decision_clean == "request_changes":
-            subject = f"JAIN Learning Hub - Changes Requested on Proposal: {safe_title}"
-            status_line = "A faculty reviewer has requested changes on your course proposal."
-        else:
-            subject = f"JAIN Learning Hub - Course Proposal Decision: {safe_title}"
+            email_subject = (
+                f"JAIN Learning Hub - Changes Requested on Proposal: {safe_title}"
+            )
+            status_line = (
+                "A faculty reviewer has requested changes "
+                "on your course proposal."
+            )
+        elif decision_clean == "reject":
+            email_subject = (
+                f"JAIN Learning Hub - Course Proposal Rejected: {safe_title}"
+            )
             status_line = "Your course proposal was not approved at this time."
+        else:
+            email_subject = (
+                f"JAIN Learning Hub - Course Proposal Decision: {safe_title}"
+            )
+            status_line = (
+                f"Your course proposal decision is: {decision or 'updated'}."
+            )
 
-        feedback_block = f"Faculty feedback:\n{feedback}\n\n" if feedback.strip() else ""
+        feedback_block = (
+            f"Faculty feedback:\n{safe_feedback}\n\n"
+            if safe_feedback
+            else ""
+        )
+
         body_text = (
             f"Dear {student_name},\n\n"
             f"{status_line}\n\n"
@@ -313,9 +343,11 @@ class EmailNotificationService:
 
         sent = _send_email_with_failover(
             to_email=student_email,
-            subject=subject,
+            subject=email_subject,
             body_text=body_text,
-            context_label=f"Student proposal decision email (proposal_id={proposal_id})",
+            context_label=(
+                f"Student proposal decision email (proposal_id={proposal_id})"
+            ),
         )
 
         return {
@@ -323,7 +355,6 @@ class EmailNotificationService:
             "recipient": student_email,
             "proposal_url": proposal_url,
         }
-
 
     @staticmethod
     def notify_assigned_course_reviewer(

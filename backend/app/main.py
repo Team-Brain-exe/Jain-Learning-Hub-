@@ -1,4 +1,4 @@
-﻿
+
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -32,11 +32,12 @@ from app.models.learning import (
 from app.models.certificate import Certificate
 from app.models.reviewer_notification import ReviewerNotification
 from app.models.lesson_version import LessonVersion
+
 from app.services.lesson_service import publish_due
 
 # API routers
-from app.routers import faculty_verification
 from app.routers import (
+    faculty_verification,
     upload_permissions,
     proposal_documents,
     course_proposals,
@@ -132,10 +133,13 @@ def seed_initial_users():
                     is_active=True,
                 ),
             ]
+
             db.add_all(users)
             db.commit()
+
     except Exception:
         db.rollback()
+
     finally:
         db.close()
 
@@ -156,12 +160,18 @@ async def lifespan(_app):
             try:
                 await asyncio.to_thread(_publish_due_once)
             except Exception:
-                logging.getLogger(__name__).exception("Scheduled publishing failed")
+                logging.getLogger(__name__).exception(
+                    "Scheduled publishing failed"
+                )
+
             await asyncio.sleep(60)
 
     task = asyncio.create_task(worker())
-    yield
-    task.cancel()
+
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 # Initialize FastAPI
@@ -201,17 +211,18 @@ app.include_router(auth.router)
 app.include_router(faculty_verification.router)
 
 
-# Faculty consent API
+# Faculty consent and proposal APIs
 app.include_router(upload_permissions.router)
 app.include_router(proposal_documents.router)
 app.include_router(course_proposals.router)
 
-
-
-# Haripriya's existing APIs
+# Other application APIs
 app.include_router(courses.router)
 app.include_router(uploads.router)
 app.include_router(learning.router)
 app.include_router(certificates.router)
 app.include_router(ai_reviews.router)
 app.include_router(lessons.router)
+
+# Faculty course proposal APIs
+app.include_router(course_proposals.faculty_router)
