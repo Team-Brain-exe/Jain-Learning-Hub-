@@ -417,6 +417,48 @@ describe("Phase 1: Auth & API client integration", () => {
       expect(screen.getByText("Protected Content Visible")).toBeInTheDocument();
       expect(screen.queryByText("Sign in required")).not.toBeInTheDocument();
     });
+
+    it("does not briefly expose protected content or sign-in prompt while session is restoring", async () => {
+      setStoredToken("restoring-token");
+      let resolveMe!: (res: Response) => void;
+      vi.spyOn(globalThis, "fetch").mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveMe = resolve;
+          }),
+      );
+
+      const restorePromise = initializeAuth();
+
+      await act(async () => {
+        renderWithRouter(
+          <RequireRole roles={["reviewer"]}>
+            <DummyProtectedComponent />
+          </RequireRole>,
+        );
+      });
+
+      expect(screen.getByRole("status")).toHaveTextContent(/restoring your sign-in/i);
+      expect(screen.queryByText("Protected Content Visible")).not.toBeInTheDocument();
+      expect(screen.queryByText("Sign in required")).not.toBeInTheDocument();
+
+      resolveMe(
+        new Response(
+          JSON.stringify({
+            id: "fac-1",
+            name: "Dr. Rao",
+            email: "rao@jain.edu",
+            role: "faculty",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+      await act(async () => {
+        await restorePromise;
+      });
+
+      expect(screen.getByText("Protected Content Visible")).toBeInTheDocument();
+    });
   });
 
   describe("F2 Auth & Session UI Review", () => {

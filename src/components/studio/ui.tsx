@@ -100,7 +100,17 @@ export function RequireRole({
   roles: Role[];
   children: ReactNode;
 }) {
-  const { user } = useAuth();
+  const { user, isRestoring } = useAuth();
+
+  if (isRestoring) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center" role="status">
+        <p className="text-sm text-muted-foreground">
+          Restoring your sign-in…
+        </p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

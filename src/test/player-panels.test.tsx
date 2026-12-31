@@ -110,6 +110,11 @@ describe("NotesPanel", () => {
       `/learn/${course.slug}/${l2.id}`,
     );
   });
+
+  it("labels itself as a device-only demo", () => {
+    setup();
+    expect(screen.getByText("Demo · notes are saved on this device only")).toBeInTheDocument();
+  });
 });
 
 describe("QaPanel", () => {
