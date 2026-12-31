@@ -1,2 +1,0 @@
-# Creative Work In Progress
-
