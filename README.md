@@ -45,12 +45,12 @@ The project is developed by students across multiple academic years and speciali
 |---|---|---|
 | Haripriya R. | CSE-AI | Backend |
 | Prit Thakar | Not specified | Backend and AI |
-| Manthan | AI-ML | Frontend |
+| Bamrotiya Manthan L | AI-ML | Frontend |
 
 ### First year
 | Team member | Programme / specialization | Project responsibility |
 |---|---|---|
-| Ojush | CE-SE | Frontend |
+| Ojash Kumar Gupta | CE-SE | Frontend |
 
 ## Technology
 
