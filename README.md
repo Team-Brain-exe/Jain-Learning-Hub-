@@ -37,7 +37,7 @@ The project is developed by students across multiple academic years and speciali
 | Team member | Programme / specialization | Project responsibility |
 |---|---|---|
 | Aparna Dhiraj | CE-SE | Project lead |
-| Arya Krishna | CS: CE-SE | Frontend lead |
+| Arya Krishna CS | CE-SE | Frontend lead |
 | Danwin Sajith | AI-ML | Backend lead |
 
 ### Second year
