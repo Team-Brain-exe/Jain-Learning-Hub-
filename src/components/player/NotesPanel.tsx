@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Clock, Pencil, StickyNote, Trash2 } from "lucide-react";
+import { Clock, Info, Pencil, StickyNote, Trash2 } from "lucide-react";
 import type { Course, FlatLesson } from "@/data/courses";
 import {
   addNote,
@@ -60,6 +60,11 @@ export function NotesPanel({
 
   return (
     <div className="space-y-6">
+      <p className="flex items-center gap-2 rounded-md bg-secondary px-3 py-2 text-xs font-semibold text-navy">
+        <Info className="h-4 w-4 shrink-0" />
+        Demo · notes are saved on this device only
+      </p>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
